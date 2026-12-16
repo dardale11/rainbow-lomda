@@ -6,6 +6,7 @@ import { mountGame3, G3_LEVELS } from './game3.js';
 import { COLORS, COLOR_NAMES } from './optics.js';
 import { sfx, unlock, startMusic, stopMusic, settings as audioSettings } from './audio.js';
 import { speak, stop as stopSpeech, wordify, narration, hasVoice } from './speech.js';
+import { P } from './phrases.js';
 
 const $ = id => document.getElementById(id);
 const LEVELS = { g1: G1, g2: G2, g3: G3_LEVELS };
@@ -46,7 +47,7 @@ const bowSVG = (cx, cy, r0, w, frac = [1, 1, 1, 1, 1, 1, 1], op = 1) => COLORS.m
 $('startBow').innerHTML = bowSVG(150, 155, 140, 15);
 $('startBtn').onclick = () => {
   unlock(); applySettings(); sfx.tap();
-  speak('בוא נגלה איך נוצרת קשת בענן!');
+  speak(P.welcome);
   openMap();
 };
 
@@ -204,16 +205,11 @@ function startLevel(stage, level) {
     game = mountGame3($('g3Host'), $('g3Mini'), level, S.set.speed, {
       onSolved: () => levelDone(),
       onFail: () => {
-        toast('ננסה שוב! 💪', 1500); speak('אופס, נגמרו הלבבות. ננסה שוב!');
+        toast('ננסה שוב! 💪', 1500); speak(P.g3Fail);
         setTimeout(() => current === 'g3' && startLevel(G.stage, G.level), 1700);
       },
-      onTarget: (c, first) => {
-        const name = COLOR_NAMES[c];
-        if (first && level === 0) speak(`גע למעלה כדי לקפוץ, ולמטה כדי להתכופף. כשהטיפה מנצנצת, קפוץ ותפוס את הצבע ${name}.`);
-        else if (first) speak(`תפוס ${name}! זהירות מהמכשולים.`);
-        else speak(`עכשיו ${name}!`);
-      },
     });
+    speak(P.g3[level]);
     return;
   }
   show('game');
@@ -222,12 +218,10 @@ function startLevel(stage, level) {
   $('gRestart').classList.remove('hidden');
   const lv = LEVELS[key][level];
   game = mountBoard($('boardHost'), lv, { onSolved: () => levelDone() });
-  if (key === 'g1') speak(level === 0 ? 'גע במראה כדי לסובב אותה, ושלח את האור אל הצמח.' : 'תביא את האור אל הצמח.');
+  if (key === 'g1') speak(level === 0 ? P.g1First : P.g1);
   else {
     const c = lv.targets[0].c;
-    const the = ['האדום', 'הכתום', 'הצהוב', 'הירוק', 'הכחול', 'הכחול-כהה', 'הסגול'][c];
-    const plain = ['אדום', 'כתום', 'צהוב', 'ירוק', 'כחול', 'כחול-כהה', 'סגול'][c];
-    speak(lv.targets.length === 1 ? `הפרח ${the} רוצה אור ${plain}. שלח את האור אל הטיפה.` : 'כל פרח רוצה את הצבע שלו. שלח את האור אל הטיפה הנכונה.');
+    speak(lv.targets.length === 1 ? P.g2One(c) : P.g2Many);
   }
 }
 
@@ -237,9 +231,9 @@ function levelDone() {
   const lastLevel = G.level === LEVELS[key].length - 1;
   if (key === 'g3') { if (lastLevel) return showWin('final'); sfx.success(); toast('כל הכבוד! 🌈'); return setTimeout(() => current === 'g3' && startLevel(G.stage, G.level + 1), 1400); }
   sfx.success();
-  const praise = ['יופי!', 'מעולה!', 'כל הכבוד!', 'וואו!'][G.level % 4];
+  const praise = P.praise(G.level);
   toast(praise + (key === 'g1' ? ' 🌻' : ' 🌷'));
-  speak(key === 'g1' ? praise + ' הצמח קיבל אור.' : praise + ' כל הפרחים קיבלו את הצבע שלהם.');
+  speak(key === 'g1' ? P.g1Done(G.level) : P.g2Done(G.level));
   if (lastLevel) return setTimeout(() => showWin('stage'), 1500);
   setTimeout(() => { $('gNext').classList.remove('hidden'); $('gRestart').classList.add('hidden'); }, 800);
 }
@@ -264,7 +258,7 @@ function showWin(mode) {
       <text x="150" y="216" text-anchor="middle" font-size="18" fill="#1f2a44">ביחד הן יצרו קשת שלמה 🌈</text>
       <circle cx="150" cy="500" r="13" fill="#2b3b5c"/><path d="M131 545 Q131 516 150 514 Q169 516 169 545Z" fill="#3a4d74"/>
       ${[[40, 260], [255, 250], [60, 350], [240, 340], [150, 90]].map(([x, y], k) => `<text x="${x}" y="${y}" font-size="22" text-anchor="middle" class="popin" style="animation-delay:${0.8 + k * 0.15}s">✨</text>`).join('')}`;
-    speak('השלמת את הקשת! כל טיפה שלחה לך צבע אחד, וביחד הן יצרו קשת שלמה.');
+    speak(P.final);
   } else {
     const pieces = STAGES.filter((_, i) => stageDone(i)).length;
     svg.innerHTML = `${bowSVG(150, 450, 130, 15, COLORS.map(() => 1), 0.15)}
@@ -273,7 +267,7 @@ function showWin(mode) {
       <text x="150" y="266" text-anchor="middle" font-size="46">${st.icon}</text>
       <text x="150" y="130" text-anchor="middle" font-size="28" font-weight="800" fill="#1f2a44">סיימת את שלב ה${st.name}!</text>
       <text x="150" y="166" text-anchor="middle" font-size="18" fill="#1f2a44">חלק חדש נוסף לקשת שלך</text>`;
-    speak(`כל הכבוד! סיימת את שלב ה${st.name}. חלק חדש נוסף לקשת שלך.`);
+    speak(P.stageDone(G.stage));
   }
   $('wNext').textContent = mode === 'final' || G.stage === STAGES.length - 1 ? '🗺 למפה' : 'הבא ▶';
   setTimeout(() => $('win').classList.add('ready'), 1600);
