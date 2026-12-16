@@ -19,29 +19,7 @@ const G1 = JSON.parse(src.match(/G1 = (.*);/)[1]), G2 = JSON.parse(src.match(/G2
   // hint works
   await p.goto(`${base}?stage=0&level=3`); await p.waitForTimeout(300); await p.click('#gHint'); await p.waitForTimeout(200);
   console.log('hinted mirrors:', await p.$$eval('.mirror.hinted', a => a.length));
-  await p.evaluate(() => localStorage.clear());
-  // game 3: a bot taps drops that glow (in a band that still needs drops)
-  for (let lvl = 0; lvl < 3; lvl++) {
-    await p.goto(`${base}?stage=2&level=${lvl}`);
-    const t0 = Date.now(); let done = false, taps = 0;
-    while (Date.now() - t0 < 120000) {
-      await p.waitForTimeout(60);
-      const pt = await p.evaluate(() => {
-        const svg = document.querySelector('.g3'); if (!svg) return null;
-        for (const g of svg.querySelectorAll('g > g')) {
-          const tr = g.getAttribute('transform') || '';
-          const m = tr.match(/translate\(([\d.]+) ([\d.]+)\) scale\(1.35\)/);
-          if (m) { const q = svg.createSVGPoint(); q.x = +m[1]; q.y = +m[2]; const s = q.matrixTransform(svg.getScreenCTM()); return [s.x, s.y]; }
-        }
-        return null;
-      });
-      if (pt) { await p.mouse.click(pt[0], pt[1]); taps++; }
-      const st = await p.evaluate(l => [!!(JSON.parse(localStorage.getItem('rainbow-lomda-v1') || '{}').done?.g3 || [])[l], document.querySelector('#win').classList.contains('active')], lvl);
-      if (st[0] || st[1]) { done = true; break; }
-    }
-    console.log(`g3 level ${lvl}:`, done ? 'COMPLETED' : 'not completed', 'in', Math.round((Date.now() - t0) / 1000) + 's,', taps, 'taps');
-  }
-  await p.screenshot({ path: '/tmp/rb-g3b.png' });
+  // game 3 (runner) is tested by runbot.js
   console.log(errs.join('\n') || 'no page errors');
   await b.close();
 })();

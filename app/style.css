@@ -109,6 +109,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 
 /* game 3 */
 #g3{background:linear-gradient(#5d7ea8 0%,#9fc2e6 55%,#cfe8ff 100%)}
+#g3 .g3.runner{position:absolute;inset:0}
 #g3Host{position:absolute;inset:0;display:flex;align-items:flex-end}
 .g3{width:100%;height:100%}
 .mini{width:110px;height:60px;display:block}
@@ -173,3 +174,21 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 
 .streak{transition:opacity .3s;paint-order:stroke;stroke:#1f2a44;stroke-width:.06}
 .streak.pulse{animation:bloom .5s;transform-box:fill-box;transform-origin:center}
+
+/* runner HUD */
+#g3 .hud{align-items:flex-start}
+#g3Mini{display:flex;flex-direction:column;align-items:center;gap:6px}
+.g3hud{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.92);border-radius:22px;padding:6px 12px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.hearts{font-size:18px;display:flex;gap:2px}
+.hearts .lost{filter:grayscale(1);opacity:.3}
+.target{display:flex;align-items:center;gap:6px;font-size:17px}
+.target .sw{width:24px;height:24px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #1f2a44}
+.target.pop{animation:bloom .45s}
+.miniarc{transition:stroke-dasharray .5s}
+.runner .near .dbody{animation:glint .35s infinite alternate}
+@keyframes glint{to{fill:#fff;stroke:#ffd93d;stroke-width:.12}}
+.flashray{animation:fadeout .65s forwards}
+.flashlbl{paint-order:stroke;stroke:#fff;stroke-width:.12;animation:fadeout .65s forwards}
+@keyframes fadeout{0%,60%{opacity:1}100%{opacity:0}}
+.hop{animation:hop 1.6s ease-in-out infinite}
+@keyframes hop{50%{transform:translateY(-60px)}}
