@@ -22,4 +22,6 @@ python3 -m http.server 8871
 - `tools/gen-levels.mjs`: `node tools/gen-levels.mjs`
 - `tools/test/play.js`: מעבר אוטומטי על כל השלבים (playwright-core).
 
+פרסום: `tools/deploy.sh` (מעלה את `app/` לענף `gh-pages`).
+
 קיצורים לפיתוח: `?map=1`, `?stage=1`, `?stage=0&level=3`, `?win=2&mode=final`.
