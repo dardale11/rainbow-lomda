@@ -170,3 +170,6 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 .growbow{animation:grow 1.6s ease-out forwards}
 @keyframes grow{to{stroke-dasharray:1 1}}
 .growbow2{opacity:0;animation:fade 1.2s .4s forwards}
+
+.streak{transition:opacity .3s;paint-order:stroke;stroke:#1f2a44;stroke-width:.06}
+.streak.pulse{animation:bloom .5s;transform-box:fill-box;transform-origin:center}

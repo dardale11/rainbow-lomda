@@ -138,7 +138,7 @@ function renderSlide() {
   $('slPrev').disabled = SL.i === 0;
   const last = SL.i === st.slides.length - 1;
   $('slNext').classList.toggle('play', last);
-  $('slNext').textContent = last ? '▶ בוא נשחק' : '←';
+  $('slNext').textContent = last ? '▶ בוא נשחק' : '→';
   closeSheet();
   setTimeout(() => current === 'slides' && speak(sl.t, words), 250);
   $('slSay').onclick = () => speak(sl.t, words);
@@ -150,7 +150,7 @@ $('slNext').onclick = () => {
   else { stopSpeech(); S.seen[st.id] = true; save(); startStageGame(SL.stage); }
 };
 $('slPrev').onclick = () => { if (SL.i > 0) { sfx.slide(); SL.i--; renderSlide(); } };
-// swipe between slides (RTL: swipe right = next)
+// swipe between slides: swipe left = next (the next button is on the right)
 (() => {
   let x0 = null;
   const art = document.querySelector('#slides');
@@ -158,7 +158,7 @@ $('slPrev').onclick = () => { if (SL.i > 0) { sfx.slide(); SL.i--; renderSlide()
   art.addEventListener('touchend', e => {
     if (x0 == null || $('sheet').classList.contains('open')) return;
     const dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (dx > 60) $('slNext').click(); else if (dx < -60 && SL.i > 0) $('slPrev').click();
+    if (dx < -60) $('slNext').click(); else if (dx > 60 && SL.i > 0) $('slPrev').click();
   });
 })();
 
@@ -205,8 +205,8 @@ function startLevel(stage, level) {
       onSolved: () => levelDone(),
       onFirstTap: () => {},
     });
-    if (level === 0) speak('גע במסך כשהטיפה בצבע שעוד חסר בקשת.');
-    else speak('מהר יותר! בוא נמלא עוד טיפות.');
+    if (level === 0) speak('גע בטיפה כשהיא בצבע שעוד חסר בקשת.');
+    else speak(level === 1 ? 'יותר גשם! תפוס את הטיפות בצבעים שחסרים.' : 'סופת גשם! מהר, תפוס כמה שיותר טיפות.');
     return;
   }
   show('game');

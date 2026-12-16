@@ -5,7 +5,7 @@ export const COLOR_NAMES = ['אדום', 'כתום', 'צהוב', 'ירוק', 'כ�
 // Nature: red ~42°, violet ~40°. Exaggerated here so the colors separate on a small board.
 export const DEVIATION = [56.31, 45, 33.69, 26.57, 18.43, 14.04, 11.31];
 
-const MIRROR_HALF = 0.4;
+const MIRROR_HALF = 0.46;
 const DROP_R = 0.3;
 const TARGET_R = 0.32;
 const OBST_HALF = 0.42;
@@ -16,10 +16,13 @@ const rot = ([x, y], deg) => {
   return [x * c - y * s, x * s + y * c];
 };
 
+// Mirror state s (each tap turns it 45° clockwise): 0 "/", 1 "—", 2 "\\", 3 "|".
+export const mirrorAngle = s => -45 + 45 * s;
 export function mirrorEnds(m) {
-  const a = MIRROR_HALF, cx = m.x + 0.5, cy = m.y + 0.5;
-  // s=0: "/"   s=1: "\"
-  return m.s === 0 ? [[cx - a, cy + a], [cx + a, cy - a]] : [[cx - a, cy - a], [cx + a, cy + a]];
+  const cx = m.x + 0.5, cy = m.y + 0.5;
+  const a = (mirrorAngle(m.s) * Math.PI) / 180;
+  const dx = Math.cos(a) * MIRROR_HALF, dy = Math.sin(a) * MIRROR_HALF;
+  return [[cx - dx, cy - dy], [cx + dx, cy + dy]];
 }
 
 function hitSegment(o, d, p, q) {
