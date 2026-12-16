@@ -1,5 +1,5 @@
 // Games 1 and 2: mirror/drop board rendered as SVG, driven by optics.trace().
-import { trace, targetState, solved, COLORS } from './optics.js';
+import { trace, targetState, solved, COLORS, mirrorAngle } from './optics.js';
 import { sfx } from './audio.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -35,7 +35,7 @@ const el = (p, tag, attrs = {}, html) => {
  */
 export function mountBoard(host, levelData, cb = {}) {
   const lv = JSON.parse(JSON.stringify(levelData));
-  const angles = lv.mirrors.map(m => (m.s === 0 ? -45 : 45));
+  const angles = lv.mirrors.map(m => mirrorAngle(m.s));
   host.innerHTML = '';
   const svg = el(host, 'svg', { viewBox: `-0.1 -0.1 ${lv.w + 0.2} ${lv.h + 0.2}`, class: 'board' });
 
@@ -80,7 +80,7 @@ export function mountBoard(host, levelData, cb = {}) {
     const g = el(gObj, 'g', { class: 'mirror' });
     el(g, 'rect', { x: m.x + 0.06, y: m.y + 0.06, width: 0.88, height: 0.88, rx: 0.2, class: 'pad' });
     const bar = el(g, 'g', { class: 'bar', style: `transform-origin:${cx}px ${cy}px; transform: rotate(${angles[i]}deg)` });
-    el(bar, 'rect', { x: cx - 0.58, y: cy - 0.06, width: 1.16, height: 0.12, rx: 0.06, fill: '#e8f4ff', stroke: '#1f2a44', 'stroke-width': 0.05 });
+    el(bar, 'rect', { x: cx - 0.46, y: cy - 0.06, width: 0.92, height: 0.12, rx: 0.06, fill: '#e8f4ff', stroke: '#1f2a44', 'stroke-width': 0.05 });
     el(g, 'text', { x: m.x + 0.84, y: m.y + 0.3, 'font-size': 0.24, 'text-anchor': 'middle', class: 'rot' }, '🔄');
     const hit = el(g, 'rect', { x: m.x, y: m.y, width: 1, height: 1, fill: 'transparent', class: 'hit' });
     hit.addEventListener('pointerdown', e => { e.preventDefault(); tap(i); });
@@ -138,8 +138,8 @@ export function mountBoard(host, levelData, cb = {}) {
     if (!tapped) { tapped = true; cb.onFirstTap && cb.onFirstTap(); }
     hand.setAttribute('visibility', 'hidden');
     mirrorEls.forEach(m => m.g.classList.remove('hinted'));
-    angles[i] += 90;
-    lv.mirrors[i].s = lv.mirrors[i].s ? 0 : 1;
+    angles[i] += 45;
+    lv.mirrors[i].s = (lv.mirrors[i].s + 1) % 4;
     mirrorEls[i].bar.style.transform = `rotate(${angles[i]}deg)`;
     sfx.rotate();
     render();

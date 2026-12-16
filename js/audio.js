@@ -41,7 +41,15 @@ export const sfx = {
   slide() { if (can()) tone({ f: 300, dur: 0.18, type: 'sine', vol: 0.12, slide: 2.2 }); },
   bonk() { if (can()) tone({ f: 180, dur: 0.18, type: 'sine', vol: 0.25, slide: 0.6 }); },
   shake() { if (can()) { tone({ f: 330, dur: 0.08, type: 'triangle', vol: 0.12 }); tone({ f: 300, t: 0.09, dur: 0.08, type: 'triangle', vol: 0.12 }); } },
-  ding(i = 0) { if (can()) { const n = [72, 74, 76, 79, 81, 84, 86][i % 7]; tone({ f: midi(n), dur: 0.5, type: 'sine', vol: 0.22 }); tone({ f: midi(n + 12), dur: 0.3, type: 'sine', vol: 0.06 }); } },
+  // one note per color; a streak adds a little sparkle that climbs higher
+  ding(i = 0, streak = 0) {
+    if (!can()) return;
+    const n = [72, 74, 76, 79, 81, 84, 86][i % 7];
+    tone({ f: midi(n), dur: 0.5, type: 'sine', vol: 0.22 });
+    tone({ f: midi(n + 12), dur: 0.3, type: 'sine', vol: 0.06 });
+    if (streak > 1) tone({ f: midi(84 + Math.min(streak, 12)), t: 0.06, dur: 0.18, type: 'triangle', vol: 0.05 });
+  },
+  combo() { if (can()) [79, 83, 86, 91].forEach((n, k) => tone({ f: midi(n), t: 0.25 + k * 0.06, dur: 0.35, type: 'triangle', vol: 0.12 })); },
   pop() { if (can()) tone({ f: 600, dur: 0.12, type: 'sine', vol: 0.15, slide: 2.5 }); },
   success() {
     if (!can()) return;
