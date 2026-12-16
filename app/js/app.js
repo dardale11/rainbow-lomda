@@ -303,6 +303,9 @@ document.addEventListener('visibilitychange', () => {
   else { if (S.set.music && current !== 'start') startMusic(); if (game && game.pause && !$('pause').classList.contains('open')) game.pause(false); }
 });
 
+// direct links skip the start screen, so start sound on the first touch anywhere
+document.addEventListener('pointerdown', () => { unlock(); applySettings(); }, { once: true, capture: true });
+
 // dev helper: ?stage=2&level=0 jumps straight in
 const qp = new URLSearchParams(location.search);
 if (qp.has('stage')) {
