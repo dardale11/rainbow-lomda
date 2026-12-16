@@ -1,0 +1,6 @@
+node_modules/
+# design notes and reviews stay local
+IDEA.md
+SUMMARY.md
+REVIEW*.md
+mockups/
