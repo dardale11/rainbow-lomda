@@ -192,3 +192,9 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 @keyframes fadeout{0%,60%{opacity:1}100%{opacity:0}}
 .hop{animation:hop 1.6s ease-in-out infinite}
 @keyframes hop{50%{transform:translateY(-60px)}}
+
+.mini.lg{width:150px;height:82px}
+.burst{animation:burst .5s ease-out forwards}
+@keyframes burst{to{r:1;opacity:0}}
+.dglow{animation:dglow .8s ease-in-out infinite alternate}
+@keyframes dglow{to{opacity:.6}}
