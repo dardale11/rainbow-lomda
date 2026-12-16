@@ -3,7 +3,7 @@ import { ART } from './art.js';
 import { G1, G2 } from './levels.js';
 import { mountBoard } from './board.js';
 import { mountGame3, G3_LEVELS } from './game3.js';
-import { COLORS } from './optics.js';
+import { COLORS, COLOR_NAMES } from './optics.js';
 import { sfx, unlock, startMusic, stopMusic, settings as audioSettings } from './audio.js';
 import { speak, stop as stopSpeech, wordify, narration, hasVoice } from './speech.js';
 
@@ -203,10 +203,17 @@ function startLevel(stage, level) {
     $('g3Level').innerHTML = levelPill(key, level);
     game = mountGame3($('g3Host'), $('g3Mini'), level, S.set.speed, {
       onSolved: () => levelDone(),
-      onFirstTap: () => {},
+      onFail: () => {
+        toast('ננסה שוב! 💪', 1500); speak('אופס, נגמרו הלבבות. ננסה שוב!');
+        setTimeout(() => current === 'g3' && startLevel(G.stage, G.level), 1700);
+      },
+      onTarget: (c, first) => {
+        const name = COLOR_NAMES[c];
+        if (first && level === 0) speak(`גע למעלה כדי לקפוץ, ולמטה כדי להתכופף. כשהטיפה מנצנצת, קפוץ ותפוס את הצבע ${name}.`);
+        else if (first) speak(`תפוס ${name}! זהירות מהמכשולים.`);
+        else speak(`עכשיו ${name}!`);
+      },
     });
-    if (level === 0) speak('גע בטיפה כשהיא בצבע שעוד חסר בקשת.');
-    else speak(level === 1 ? 'יותר גשם! תפוס את הטיפות בצבעים שחסרים.' : 'סופת גשם! מהר, תפוס כמה שיותר טיפות.');
     return;
   }
   show('game');

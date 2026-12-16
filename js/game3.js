@@ -1,17 +1,26 @@
-// Game 3: rain falls through the rainbow zone. Each drop takes the color of the band it is in.
-// Tap a drop while it is in a band that still needs drops to lock it there. Rain gets heavier and faster.
-import { COLORS } from './optics.js';
+// Game 3: a runner. The sun is behind the runner; rain drops hang ahead. Each drop sends its colors back
+// toward the runner at different angles, so the color that reaches the runner's eye depends on the eye's height
+// when the drop is at the "sight point". Low eye (steep angle) = red, high eye = violet, like a real drop.
+// The color only shows when it reaches the eye. The game asks for a random missing color; wrong colors and
+// obstacles cost a heart.
+import { COLORS, COLOR_NAMES } from './optics.js';
 import { sfx } from './audio.js';
 import { dropPath } from './board.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const VW = 10, VH = 16;
-const CX = 5, CY = 13.6, R0 = 4.85, BW = 0.58; // band i spans [R0-(i+1)BW, R0-i*BW]
-const HIT_R = 0.95; // generous finger target around each drop
+const GROUND = 12.2;
+const RX = 7.4;                 // runner x (runs left, the sun is behind on the right)
+const SIGHT = RX - 2.6;         // a drop is "seen" when it reaches this x
+const DROP_Y = 3.7;
+const FAN_LOW = 10.2, FAN_HIGH = 7.1; // eye heights covered by the fan: red at FAN_LOW ... violet at FAN_HIGH
+const STAND_HEAD = 1.55, DUCK_HEAD = 0.85;
+const G = 42, JUMP_V = 12.4;
+
 export const G3_LEVELS = [
-  { slots: 3, speed: 1.7, start: 2, max: 4 },
-  { slots: 4, speed: 2.3, start: 3, max: 6 },
-  { slots: 5, speed: 2.9, start: 4, max: 8 },
+  { colors: 4, speed: 3.2, obstacles: 0 },
+  { colors: 7, speed: 3.9, obstacles: 0.3, kinds: ['puddle'] },
+  { colors: 7, speed: 4.7, obstacles: 0.45, kinds: ['puddle', 'lowcloud'] },
 ];
 
 const el = (p, tag, attrs = {}, html) => {
@@ -21,186 +30,223 @@ const el = (p, tag, attrs = {}, html) => {
   p.appendChild(e);
   return e;
 };
-const arcD = r => `M${CX - r} ${CY} A${r} ${r} 0 0 1 ${CX + r} ${CY}`;
-const bandMid = i => R0 - (i + 0.5) * BW;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-function bandAt(x, y) {
-  if (y > CY) return -2;
-  const r = Math.hypot(x - CX, y - CY);
-  if (r > R0) return -1; // above the bow: clear drop
-  const i = Math.floor((R0 - r) / BW);
-  return i < 7 ? i : 7; // 7 = inside the bow: bright white
+export function colorAtEye(headY) {
+  if (headY > FAN_LOW || headY < FAN_HIGH) return -1;
+  return Math.min(6, Math.floor(((FAN_LOW - headY) / (FAN_LOW - FAN_HIGH)) * 7));
 }
 
 export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   const L = G3_LEVELS[levelIdx];
   host.innerHTML = '';
-  const svg = el(host, 'svg', { viewBox: `0 0 ${VW} ${VH}`, class: 'g3', preserveAspectRatio: 'xMidYMax meet' });
+  const svg = el(host, 'svg', { viewBox: `0 0 ${VW} ${VH}`, class: 'g3 runner', preserveAspectRatio: 'xMidYMax meet' });
 
+  // background: sky, sun behind (right), hills, ground
+  el(svg, 'circle', { cx: VW + 0.4, cy: 8.6, r: 2.2, fill: '#ffd93d', opacity: 0.6, class: 'sunpulse', style: `transform-origin:${VW + 0.4}px 8.6px` });
+  const hills = el(svg, 'g', { opacity: 0.5 });
+  for (let k = 0; k < 4; k++) el(hills, 'ellipse', { cx: k * 5, cy: GROUND + 0.4, rx: 3.4, ry: 1.6, fill: '#7fcf6a' });
+  el(svg, 'rect', { x: -1, y: GROUND, width: VW + 2, height: VH - GROUND, fill: '#6cc95a' });
+  const gStripes = el(svg, 'g');
+  for (let k = 0; k < 8; k++) el(gStripes, 'rect', { x: k * 1.6, y: GROUND + 0.35, width: 0.7, height: 0.12, rx: 0.06, fill: '#58b548' });
   const gRain = el(svg, 'g', { class: 'rainfx' });
-  for (let k = 0; k < 26; k++) {
-    const x = Math.random() * VW, y = Math.random() * 9;
+  for (let k = 0; k < 18; k++) {
+    const x = Math.random() * 6, y = 2 + Math.random() * 8;
     el(gRain, 'line', { x1: x, y1: y, x2: x - 0.12, y2: y + 0.45, style: `animation-delay:${(Math.random() * 1.2).toFixed(2)}s` });
   }
-  // sun behind the observer, observer, and the head's shadow pointing at the bow's center
-  el(svg, 'circle', { cx: CX, cy: VH + 0.9, r: 1.9, fill: '#ffd93d', opacity: 0.55, class: 'sunpulse', style: `transform-origin:${CX}px ${VH + 0.9}px` });
-  el(svg, 'line', { x1: CX, y1: VH - 0.35, x2: CX, y2: CY + 0.05, stroke: '#000', 'stroke-width': 0.4, opacity: 0.13, 'stroke-linecap': 'round' });
-  el(svg, 'circle', { cx: CX, cy: CY + 0.95, r: 0.45, fill: '#2b3b5c' });
-  el(svg, 'path', { d: `M${CX - 0.65} ${VH - 0.05} Q${CX - 0.65} ${CY + 1.45} ${CX} ${CY + 1.4} Q${CX + 0.65} ${CY + 1.45} ${CX + 0.65} ${VH - 0.05}Z`, fill: '#3a4d74' });
 
-  COLORS.forEach((c, i) => el(svg, 'path', { d: arcD(bandMid(i)), stroke: c, 'stroke-width': BW - 0.04, fill: 'none', opacity: 0.3 }));
-  const slots = COLORS.map((c, i) => [...Array(L.slots)].map((_, k) => {
-    const a = (Math.PI * (k + 0.5)) / L.slots;
-    const r = bandMid(i);
-    const x = CX - r * Math.cos(a), y = CY - r * Math.sin(a);
-    const e = el(svg, 'circle', { cx: x, cy: y, r: 0.25, class: 'slot want' });
-    return { x, y, a, e, full: false };
-  }));
-  const need = i => i >= 0 && i < 7 && slots[i].some(s => !s.full);
-  const total = 7 * L.slots;
-  const filledCount = () => slots.flat().filter(s => s.full).length;
+  const gWorld = el(svg, 'g');
+  const gFx = el(svg, 'g');
 
+  // runner: a kid in a raincoat, facing left
+  const gRun = el(svg, 'g');
+  const legA = el(gRun, 'line', { stroke: '#2b3b5c', 'stroke-width': 0.16, 'stroke-linecap': 'round' });
+  const legB = el(gRun, 'line', { stroke: '#2b3b5c', 'stroke-width': 0.16, 'stroke-linecap': 'round' });
+  const coat = el(gRun, 'ellipse', { rx: 0.36, fill: '#ff9a3c', stroke: '#e07a1f', 'stroke-width': 0.05 });
+  const head = el(gRun, 'g');
+  el(head, 'circle', { cx: 0, cy: 0, r: 0.3, fill: '#f6cfa8' });
+  el(head, 'path', { d: 'M-0.34 0.05 A0.36 0.36 0 0 1 0.34 0.05 L0.34 -0.02 A0.34 0.34 0 0 0 -0.34 -0.02Z', fill: '#ff9a3c', transform: 'translate(0 -0.06)' });
+  el(head, 'circle', { cx: -0.13, cy: 0.02, r: 0.045, fill: '#1f2a44' });
+
+  // HUD: hearts, target color, mini rainbow
   miniHost.innerHTML = '';
+  const hud = document.createElement('div'); hud.className = 'g3hud';
+  hud.innerHTML = `<div class="hearts"></div><div class="target"><span class="sw"></span><b></b></div>`;
+  miniHost.appendChild(hud);
   const mini = el(miniHost, 'svg', { viewBox: '0 0 100 54', class: 'mini' });
   const miniArcs = COLORS.map((c, i) => {
     const r = 46 - i * 5.5;
     el(mini, 'path', { d: `M${50 - r} 50 A${r} ${r} 0 0 1 ${50 + r} 50`, stroke: '#fff', opacity: 0.5, 'stroke-width': 4.5, fill: 'none' });
-    return el(mini, 'path', { d: `M${50 - r} 50 A${r} ${r} 0 0 1 ${50 + r} 50`, stroke: c, 'stroke-width': 4.5, fill: 'none', pathLength: 1, 'stroke-dasharray': '0 1' });
+    return el(mini, 'path', { d: `M${50 - r} 50 A${r} ${r} 0 0 1 ${50 + r} 50`, stroke: c, 'stroke-width': 4.5, fill: 'none', pathLength: 1, 'stroke-dasharray': '0 1', class: 'miniarc' });
   });
-  const refreshMini = () => miniArcs.forEach((p, i) => p.setAttribute('stroke-dasharray', `${slots[i].filter(s => s.full).length / L.slots} 1`));
+  const heartsEl = hud.querySelector('.hearts'), targetEl = hud.querySelector('.target');
 
-  const gDrops = el(svg, 'g');
-  const gFx = el(svg, 'g');
-  const hand = el(svg, 'text', { 'font-size': 0.9, 'text-anchor': 'middle', class: 'hand', visibility: 'hidden' }, '👆');
-  const streakEl = el(svg, 'text', { x: CX, y: 3, 'text-anchor': 'middle', 'font-size': 0.9, 'font-weight': 800, fill: '#fff', class: 'streak', opacity: 0 });
+  // state
+  const todo = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, L.colors);
+  const got = new Set();
+  let target = todo[0];
+  let hearts = 3, inv = 0;
+  const run = { y: GROUND, vy: 0, jumps: 0, duck: false, phase: 0 };
+  const things = []; // {kind:'drop'|'puddle'|'lowcloud', x, g, seen}
+  let nextGap = 2.5, travelled = 0;
+  let raf = 0, last = 0, alive = true, finished = false;
 
-  const drops = [];
-  let raf = 0, last = 0, alive = true, nextSpawn = 0, finished = false, firstTap = false, streak = 0;
+  function renderHUD() {
+    heartsEl.innerHTML = [0, 1, 2].map(k => `<span class="${k < hearts ? '' : 'lost'}">❤️</span>`).join('');
+    targetEl.querySelector('.sw').style.background = COLORS[target];
+    targetEl.querySelector('b').textContent = COLOR_NAMES[target];
+    targetEl.classList.remove('pop'); void targetEl.offsetWidth; targetEl.classList.add('pop');
+    miniArcs.forEach((p, i) => p.setAttribute('stroke-dasharray', got.has(i) ? '1 1' : '0 1'));
+  }
+  renderHUD();
+  cb.onTarget && cb.onTarget(target, true);
 
   function spawn() {
-    const needed = COLORS.map((c, i) => i).filter(need);
-    if (!needed.length) return;
-    let x;
-    const aim = Math.random() < 0.75;
-    for (let t = 0; t < 40; t++) {
-      x = 0.5 + Math.random() * (VW - 1);
-      if (!aim) break;
-      const dx = Math.abs(x - CX);
-      if (needed.some(i => dx < bandMid(i) - 0.15)) break;
+    const roll = Math.random();
+    const kind = L.obstacles && roll < L.obstacles ? L.kinds[Math.floor(Math.random() * L.kinds.length)] : 'drop';
+    const g = el(gWorld, 'g');
+    if (kind === 'drop') {
+      el(g, 'ellipse', { cx: 0, cy: DROP_Y - 1.05, rx: 0.95, ry: 0.42, fill: '#dfe8f3' });
+      el(g, 'ellipse', { cx: 0.45, cy: DROP_Y - 1.25, rx: 0.6, ry: 0.4, fill: '#eef3f9' });
+      el(g, 'path', { d: dropPath(0, DROP_Y, 0.62), fill: '#e6f5ff', stroke: '#3fa9f5', 'stroke-width': 0.05, class: 'dbody' });
+    } else if (kind === 'puddle') {
+      el(g, 'ellipse', { cx: 0, cy: GROUND + 0.08, rx: 0.62, ry: 0.16, fill: '#3fa9f5', opacity: 0.85 });
+    } else {
+      el(g, 'ellipse', { cx: 0, cy: 10.2, rx: 0.85, ry: 0.42, fill: '#8a96ab' });
+      el(g, 'ellipse', { cx: 0.35, cy: 9.95, rx: 0.5, ry: 0.35, fill: '#9aa6ba' });
     }
-    const top = Math.abs(x - CX) < R0 ? CY - Math.sqrt(R0 * R0 - (x - CX) ** 2) : CY;
-    const progress = filledCount() / total;
-    const v = L.speed * speedMul * (1 + 0.35 * progress) * (0.85 + Math.random() * 0.3);
-    const g = el(gDrops, 'g');
-    const glow = el(g, 'circle', { r: 0.55, opacity: 0 });
-    const body = el(g, 'path', { d: dropPath(0, 0, 0.62), stroke: '#fff', 'stroke-width': 0.06 });
-    drops.push({ x, y: Math.max(0.4, top - 1 - Math.random() * 2.5), v, g, glow, body });
+    things.push({ kind, x: -1.2, g, seen: false });
+    return kind;
   }
 
-  const maxNow = () => Math.round(L.start + (L.max - L.start) * (filledCount() / total));
+  function headY() { return run.y - (run.duck && run.y >= GROUND - 0.001 ? DUCK_HEAD : STAND_HEAD); }
 
-  function paint(d) {
-    const b = bandAt(d.x, d.y);
-    const colored = b >= 0 && b < 7;
-    const wanted = need(b);
-    d.body.setAttribute('fill', colored ? COLORS[b] : b === 7 ? '#ffffff' : '#e6f5ff');
-    d.body.setAttribute('opacity', colored || b === 7 ? 1 : 0.85);
-    d.glow.setAttribute('fill', colored ? COLORS[b] : '#fff');
-    d.glow.setAttribute('opacity', wanted ? 0.45 : 0);
-    d.g.setAttribute('transform', `translate(${d.x} ${d.y}) scale(${wanted ? 1.35 : 1})`);
-    return wanted;
+  function catchColor(t) {
+    const hy = headY();
+    const c = colorAtEye(hy);
+    if (c < 0) return;
+    // the ray from the drop to the eye lights up in the color that reached it
+    const ray = el(gFx, 'line', { x1: t.x, y1: DROP_Y + 0.2, x2: RX - 0.1, y2: hy, stroke: COLORS[c], 'stroke-width': 0.14, 'stroke-linecap': 'round', class: 'flashray' });
+    const lbl = el(gFx, 'text', { x: RX - 0.3, y: hy - 0.6, 'font-size': 0.55, 'text-anchor': 'middle', 'font-weight': 800, fill: COLORS[c], class: 'flashlbl' }, COLOR_NAMES[c]);
+    setTimeout(() => { ray.remove(); lbl.remove(); }, 650);
+    const db = t.g.querySelector('.dbody'); db.setAttribute('fill', COLORS[c]);
+    if (c === target) {
+      got.add(c);
+      sfx.ding(c, got.size);
+      cb.onCatch && cb.onCatch(c, true);
+      const left = todo.filter(k => !got.has(k));
+      if (!left.length) { finished = true; renderHUD(); setTimeout(() => cb.onSolved && cb.onSolved(), 900); return; }
+      target = left[Math.floor(Math.random() * left.length)];
+      renderHUD();
+      setTimeout(() => cb.onTarget && cb.onTarget(target, false), 700);
+    } else {
+      cb.onCatch && cb.onCatch(c, false);
+      hurt();
+    }
+  }
+
+  function hurt() {
+    if (inv > 0 || finished) return;
+    hearts--; inv = 1.1;
+    sfx.bonk();
+    renderHUD();
+    if (hearts <= 0) { finished = true; setTimeout(() => cb.onFail && cb.onFail(), 700); }
+  }
+
+  function jump() {
+    if (finished) return;
+    if (run.y >= GROUND - 0.001) { run.vy = -JUMP_V; run.jumps = 1; run.duck = false; sfx.rotate(); }
+    else if (run.jumps === 1) { run.vy = -JUMP_V; run.jumps = 2; sfx.tap(); }
   }
 
   function frame(t) {
     if (!alive) return;
-    const dt = Math.min(0.05, (t - last) / 1000 || 0);
+    const dt = Math.min(0.04, (t - last) / 1000 || 0);
     last = t;
-    if (!finished && t > nextSpawn && drops.length < maxNow()) {
-      spawn();
-      nextSpawn = t + 260 + Math.random() * 420;
+    const v = finished ? 0 : L.speed * speedMul;
+    const dx = v * dt;
+    travelled += dx;
+    nextGap -= dx;
+    if (nextGap <= 0 && !finished) {
+      const k = spawn();
+      // after an obstacle, leave room to land before the next drop reaches the sight point (no unfair double hits)
+      nextGap = k === 'drop' ? 3.2 + Math.random() * 2.2 : 6.2 + Math.random() * 1.5;
     }
-    let handTarget = null;
-    for (let k = drops.length - 1; k >= 0; k--) {
-      const d = drops[k];
-      d.y += d.v * dt;
-      if (d.y > VH + 0.5) { d.g.remove(); drops.splice(k, 1); continue; }
-      if (paint(d) && !handTarget) handTarget = d;
+
+    // runner physics
+    run.vy += G * dt; run.y += run.vy * dt;
+    if (run.y >= GROUND) { run.y = GROUND; run.vy = 0; run.jumps = 0; }
+    if (inv > 0) inv -= dt;
+
+    for (let k = things.length - 1; k >= 0; k--) {
+      const o = things[k];
+      o.x += dx;
+      o.g.setAttribute('transform', `translate(${o.x} 0)`);
+      if (o.kind === 'drop' && !o.seen) {
+        o.g.classList.toggle('near', o.x > SIGHT - 1.4);
+        if (o.x >= SIGHT) { o.seen = true; o.g.classList.remove('near'); catchColor(o); }
+      }
+      if (o.kind !== 'drop' && !o.seen && Math.abs(o.x - RX) < 0.55) {
+        const hy = headY();
+        const hit = o.kind === 'puddle' ? run.y > GROUND - 0.25 : hy > 9.65 && hy < 11.0;
+        if (hit) { o.seen = true; hurt(); }
+      }
+      if (o.x > VW + 1.5) { o.g.remove(); things.splice(k, 1); }
     }
-    if (levelIdx === 0 && !firstTap && handTarget) {
-      hand.setAttribute('x', handTarget.x + 0.6); hand.setAttribute('y', handTarget.y + 1.3); hand.setAttribute('visibility', 'visible');
-    } else hand.setAttribute('visibility', 'hidden');
+
+    // scenery
+    gStripes.setAttribute('transform', `translate(${travelled % 1.6} 0)`);
+    hills.setAttribute('transform', `translate(${(travelled * 0.3) % 5} 0)`);
+
+    // draw runner
+    const onGround = run.y >= GROUND - 0.001;
+    const ducking = run.duck && onGround;
+    run.phase += dt * (v ? 14 : 0);
+    const hip = run.y - (ducking ? 0.35 : 0.55);
+    const sw = onGround ? Math.sin(run.phase) * 0.3 : 0.18;
+    legA.setAttribute('x1', RX); legA.setAttribute('y1', hip); legA.setAttribute('x2', RX - sw); legA.setAttribute('y2', run.y - (onGround ? 0 : 0.15));
+    legB.setAttribute('x1', RX); legB.setAttribute('y1', hip); legB.setAttribute('x2', RX + sw); legB.setAttribute('y2', run.y - (onGround ? 0 : 0.25));
+    const hy = headY();
+    coat.setAttribute('cx', RX); coat.setAttribute('cy', (hip + hy) / 2 + 0.12); coat.setAttribute('ry', Math.max(0.28, (hip - hy) / 2));
+    head.setAttribute('transform', `translate(${RX} ${hy})`);
+    gRun.setAttribute('opacity', inv > 0 && Math.floor(inv * 10) % 2 ? 0.35 : 1);
+
     raf = requestAnimationFrame(frame);
   }
 
-  function showStreak(n) {
-    streakEl.textContent = `✨ רצף ${n}!`;
-    streakEl.setAttribute('opacity', 1);
-    streakEl.classList.remove('pulse'); void streakEl.getBBox(); streakEl.classList.add('pulse');
-    clearTimeout(showStreak.h);
-    showStreak.h = setTimeout(() => streakEl.setAttribute('opacity', 0), 900);
-  }
-
-  function lockInto(d, b) {
-    const ang = Math.atan2(CY - d.y, CX - d.x); // measured from the left, like the slots
-    const slot = slots[b].filter(s => !s.full).sort((p, q) => Math.abs(p.a - ang) - Math.abs(q.a - ang))[0];
-    slot.full = true;
-    const fly = el(gFx, 'path', { d: dropPath(0, 0, 0.62), fill: COLORS[b], stroke: '#fff', 'stroke-width': 0.06, class: 'flying', style: `transform:translate(${d.x}px,${d.y}px)` });
-    requestAnimationFrame(() => requestAnimationFrame(() => { fly.style.transform = `translate(${slot.x}px,${slot.y}px) scale(.7)`; }));
-    setTimeout(() => { fly.remove(); slot.e.setAttribute('fill', COLORS[b]); slot.e.classList.remove('want'); slot.e.classList.add('filled'); refreshMini(); }, 380);
-  }
-
-  function onTap(e) {
+  // controls: top half = jump (again in the air = double jump), bottom half = duck while held
+  function down(e) {
     if (finished) return;
     e.preventDefault();
-    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-    // nearest drop under the finger; prefer one that can be locked
-    let best = null, bestScore = Infinity;
-    for (const d of drops) {
-      const dist = Math.hypot(d.x - p.x, d.y - p.y);
-      if (dist > HIT_R) continue;
-      const score = dist - (need(bandAt(d.x, d.y)) ? 1 : 0);
-      if (score < bestScore) { bestScore = score; best = d; }
-    }
-    if (!best) return;
-    if (!firstTap) { firstTap = true; cb.onFirstTap && cb.onFirstTap(); }
-    drops.splice(drops.indexOf(best), 1);
-    best.g.remove();
-    const b = bandAt(best.x, best.y);
-    if (need(b)) {
-      streak++;
-      lockInto(best, b);
-      sfx.ding(b, streak);
-      // every 5 in a row: a bonus drop fills one more slot in the same band
-      if (streak % 5 === 0) {
-        showStreak(streak);
-        sfx.combo();
-        if (need(b)) setTimeout(() => need(b) && lockInto({ x: best.x, y: best.y }, b), 200);
-      }
-      setTimeout(() => {
-        if (!finished && COLORS.every((c, i) => !need(i))) {
-          finished = true;
-          drops.forEach(d => d.g.remove()); drops.length = 0;
-          setTimeout(() => cb.onSolved && cb.onSolved(), 700);
-        }
-      }, 420);
-    } else {
-      streak = 0;
-      const pop = el(gFx, 'circle', { cx: best.x, cy: best.y, r: 0.3, class: 'bubble' });
-      setTimeout(() => pop.remove(), 700);
-      sfx.pop();
-    }
+    const r = host.getBoundingClientRect();
+    if (e.clientY - r.top < r.height * 0.55) jump();
+    else { run.duck = true; }
   }
-
-  host.addEventListener('pointerdown', onTap);
-  refreshMini();
-  raf = requestAnimationFrame(t => { last = t; nextSpawn = t + 500; frame(t); });
+  const up = () => { run.duck = false; };
+  const key = e => {
+    if (e.repeat) return;
+    if (e.type === 'keydown' && (e.key === 'ArrowUp' || e.key === ' ')) { e.preventDefault(); jump(); }
+    if (e.key === 'ArrowDown') run.duck = e.type === 'keydown';
+  };
+  host.addEventListener('pointerdown', down);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+  window.addEventListener('keydown', key);
+  window.addEventListener('keyup', key);
+  raf = requestAnimationFrame(t => { last = t; frame(t); });
+  if (/[?&]test\b/.test(location.search)) window.__g3 = { things, run, L, speedMul, jump, get target() { return target; }, get hearts() { return hearts; }, SIGHT, GROUND, STAND_HEAD, FAN_LOW, FAN_HIGH, G, JUMP_V };
 
   return {
     pause(p) {
       if (p) { cancelAnimationFrame(raf); alive = false; }
       else if (!alive) { alive = true; raf = requestAnimationFrame(t => { last = t; frame(t); }); }
     },
-    destroy() { alive = false; cancelAnimationFrame(raf); host.removeEventListener('pointerdown', onTap); host.innerHTML = ''; },
+    destroy() {
+      alive = false; cancelAnimationFrame(raf);
+      host.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      window.removeEventListener('keydown', key); window.removeEventListener('keyup', key);
+      host.innerHTML = ''; miniHost.innerHTML = '';
+    },
   };
 }
