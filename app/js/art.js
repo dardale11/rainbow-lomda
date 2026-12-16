@@ -88,5 +88,5 @@ export const ART = {
     <circle cx="315" cy="150" r="46" fill="#ffd93d" opacity=".6"/>
     <ellipse cx="90" cy="38" rx="34" ry="15" fill="#eef3f9"/>${dropShape(90, 66, 26, '#e6f5ff')}
     ${COLORS.map((c, i) => `<line class="draw" style="animation-delay:${0.12 * i}s" x1="92" y1="72" x2="232" y2="${196 - i * 13}" stroke="${c}" stroke-width="4" stroke-linecap="round" opacity=".9"/>`).join('')}
-    <g class="hop"><circle cx="236" cy="150" r="11" fill="#f6cfa8"/><ellipse cx="236" cy="176" rx="13" ry="17" fill="#ff9a3c"/><line x1="236" y1="190" x2="230" y2="202" stroke="#2b3b5c" stroke-width="5" stroke-linecap="round"/><line x1="236" y1="190" x2="243" y2="202" stroke="#2b3b5c" stroke-width="5" stroke-linecap="round"/></g>`,
+    <g class="hop"><image href="img/lep/jump.png" x="200" y="128" width="72" height="86"/></g>`,
 };

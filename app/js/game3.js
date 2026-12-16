@@ -17,6 +17,14 @@ const FAN_LOW = 10.2, FAN_HIGH = 7.1; // eye heights covered by the fan: red at 
 const STAND_HEAD = 1.55, DUCK_HEAD = 0.85;
 const G = 42, JUMP_V = 12.4;
 
+const SPRITE_DIR = 'img/lep/';
+const SPRITES = {
+  run: [...Array(8)].map((_, i) => `${SPRITE_DIR}run${i}.png`),
+  jump: SPRITE_DIR + 'jump.png', jump2: SPRITE_DIR + 'jump2.png', duck: SPRITE_DIR + 'duck.png', hurt: SPRITE_DIR + 'hurt.png',
+};
+// preload so frame swaps never flash
+Object.values(SPRITES).flat().forEach(src => { const i = new Image(); i.src = src; });
+
 export const G3_LEVELS = [
   { colors: 4, speed: 3.2, obstacles: 0 },
   { colors: 7, speed: 3.9, obstacles: 0.3, kinds: ['puddle'] },
@@ -58,16 +66,12 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   const gWorld = el(svg, 'g');
   const gFx = el(svg, 'g');
 
-  // runner: a kid in a raincoat, facing left
-  const gRun = el(svg, 'g');
-  const legA = el(gRun, 'line', { stroke: '#2b3b5c', 'stroke-width': 0.16, 'stroke-linecap': 'round' });
-  const legB = el(gRun, 'line', { stroke: '#2b3b5c', 'stroke-width': 0.16, 'stroke-linecap': 'round' });
-  const coat = el(gRun, 'ellipse', { rx: 0.36, fill: '#ff9a3c', stroke: '#e07a1f', 'stroke-width': 0.05 });
-  const head = el(gRun, 'g');
-  el(head, 'circle', { cx: 0, cy: 0, r: 0.3, fill: '#f6cfa8' });
-  el(head, 'path', { d: 'M-0.34 0.05 A0.36 0.36 0 0 1 0.34 0.05 L0.34 -0.02 A0.34 0.34 0 0 0 -0.34 -0.02Z', fill: '#ff9a3c', transform: 'translate(0 -0.06)' });
-  el(head, 'circle', { cx: -0.13, cy: 0.02, r: 0.045, fill: '#1f2a44' });
-
+  // runner: pre-rendered leprechaun frames (tools/sprites); we only swap images, like a GIF
+  const K = STAND_HEAD / (116 - 59.5);       // sprite units -> world units (head center to feet)
+  const SW = 100 * K, SH = 120 * K;
+  const shadow = el(svg, 'ellipse', { cx: RX, cy: GROUND + 0.06, rx: 0.5, ry: 0.09, fill: '#000', opacity: 0.16 });
+  const sprite = el(svg, 'image', { width: SW, height: SH, href: SPRITES.run[0] });
+  const gRun = sprite;
   // HUD: hearts, target color, mini rainbow
   miniHost.innerHTML = '';
   const hud = document.createElement('div'); hud.className = 'g3hud';
@@ -198,18 +202,21 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     gStripes.setAttribute('transform', `translate(${travelled % 1.6} 0)`);
     hills.setAttribute('transform', `translate(${(travelled * 0.3) % 5} 0)`);
 
-    // draw runner
+    // draw runner: pick a frame, ~12 fps while running
     const onGround = run.y >= GROUND - 0.001;
     const ducking = run.duck && onGround;
-    run.phase += dt * (v ? 14 : 0);
-    const hip = run.y - (ducking ? 0.35 : 0.55);
-    const sw = onGround ? Math.sin(run.phase) * 0.3 : 0.18;
-    legA.setAttribute('x1', RX); legA.setAttribute('y1', hip); legA.setAttribute('x2', RX - sw); legA.setAttribute('y2', run.y - (onGround ? 0 : 0.15));
-    legB.setAttribute('x1', RX); legB.setAttribute('y1', hip); legB.setAttribute('x2', RX + sw); legB.setAttribute('y2', run.y - (onGround ? 0 : 0.25));
-    const hy = headY();
-    coat.setAttribute('cx', RX); coat.setAttribute('cy', (hip + hy) / 2 + 0.12); coat.setAttribute('ry', Math.max(0.28, (hip - hy) / 2));
-    head.setAttribute('transform', `translate(${RX} ${hy})`);
-    gRun.setAttribute('opacity', inv > 0 && Math.floor(inv * 10) % 2 ? 0.35 : 1);
+    run.phase += dt * (v ? v * 3.4 : 0);
+    let src;
+    if (inv > 0.75) src = SPRITES.hurt;
+    else if (!onGround) src = run.jumps === 2 ? SPRITES.jump2 : SPRITES.jump;
+    else if (ducking) src = SPRITES.duck;
+    else src = SPRITES.run[Math.floor(run.phase) % 8];
+    if (sprite.getAttribute('href') !== src) sprite.setAttribute('href', src);
+    sprite.setAttribute('x', RX - 52 * K);
+    sprite.setAttribute('y', run.y - 116 * K);
+    const air = Math.min(1, (GROUND - run.y) / 4);
+    shadow.setAttribute('rx', 0.5 * (1 - air * 0.5)); shadow.setAttribute('opacity', 0.16 * (1 - air * 0.6));
+    sprite.setAttribute('opacity', inv > 0 && inv <= 0.75 && Math.floor(inv * 10) % 2 ? 0.4 : 1);
 
     raf = requestAnimationFrame(frame);
   }
