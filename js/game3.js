@@ -10,7 +10,9 @@ import { dropPath } from './board.js';
 const NS = 'http://www.w3.org/2000/svg';
 const VW = 10, VH = 17;
 const FLOOR = [14, 11.8, 9.6, 7.4];          // feet height on floor 0 (ground) .. 3
-const BAND_TOP = 6.3, BAND_H = 1.1;          // band i (0 = red) spans [BAND_TOP + i*BAND_H, +BAND_H]
+// band i (0 = red) spans [BAND_TOP + i*BAND_H, +BAND_H]. Bands line up with the floors: standing on floor 0..3
+// puts the leprechaun's net in the violet / blue / yellow / red band; the colors in between need a jump.
+const BAND_TOP = 6.05, BAND_H = 1.1;
 const bandCenter = c => BAND_TOP + (c + 0.5) * BAND_H;
 const bandAt = y => { const i = Math.floor((y - BAND_TOP) / BAND_H); return i >= 0 && i < 7 ? i : -1; };
 const RX = 7.5;                              // runner screen x (runs left)
@@ -132,6 +134,18 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   const plats = [], drops = [], clouds = [], winds = [], hazards = [], pits = [], hearts3 = [];
   let boost = 1, padT = 0, gustT = 0, gustWarn = 0, nextGust = 9 + Math.random() * 6, shake = 0, nextDrop = 0.3;
   const seenHazard = new Set();
+  const HAZ_LABEL = { thorn: 'קוצים! קפצו מעליהם', cloud: 'ענן סערה! עלו או רדו קומה', pit: 'בור מים! קפצו מעליו', pad: 'האצה!' };
+  function labelOnce(kind, obj, y) {
+    if (seenHazard.has(kind)) return;
+    seenHazard.add(kind);
+    const txt = HAZ_LABEL[kind];
+    const w = txt.length * 0.27 + 0.5;
+    const g = el(obj.g, 'g', { class: 'hlabel' });
+    el(g, 'rect', { x: -w / 2, y: y - 1.95, width: w, height: 0.75, rx: 0.3, fill: kind === 'pad' ? '#1f9fb5' : '#e0245e' });
+    el(g, 'path', { d: `M-0.18 ${y - 1.21} l0.18 0.3 l0.18 -0.3Z`, fill: kind === 'pad' ? '#1f9fb5' : '#e0245e' });
+    el(g, 'text', { x: 0, y: y - 1.43, 'font-size': 0.42, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 800 }, txt);
+    cb.onHazard && cb.onHazard(kind);
+  }
   const heartChunks = new Set();
   while (heartChunks.size < L.heartPicks) heartChunks.add(2 + Math.floor(Math.random() * 7));
   let chunkNo = 0;
@@ -188,8 +202,8 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       if (!L.thorns || f > L.maxFloor) return;
       const g = el(gWorld, 'g', { class: 'thorn' });
       const y = FLOOR[f];
-      el(g, 'path', { d: `M-0.55 ${y} L-0.45 ${y - 0.45} L-0.3 ${y - 0.2} L-0.15 ${y - 0.65} L0 ${y - 0.25} L0.15 ${y - 0.7} L0.3 ${y - 0.2} L0.45 ${y - 0.5} L0.55 ${y}Z`, fill: '#3a2346', stroke: '#140b1a', 'stroke-width': 0.07, 'stroke-linejoin': 'round' });
-      el(g, 'circle', { cx: -0.12, cy: y - 0.2, r: 0.07, fill: '#ffd93d' }); el(g, 'circle', { cx: 0.12, cy: y - 0.2, r: 0.07, fill: '#ffd93d' });
+      el(g, 'path', { d: `M-0.7 ${y} L-0.6 ${y - 0.6} L-0.4 ${y - 0.3} L-0.2 ${y - 0.9} L0 ${y - 0.35} L0.2 ${y - 0.95} L0.4 ${y - 0.3} L0.6 ${y - 0.65} L0.7 ${y}Z`, fill: '#3a2346', stroke: '#e0245e', 'stroke-width': 0.09, 'stroke-linejoin': 'round' });
+      el(g, 'circle', { cx: -0.15, cy: y - 0.28, r: 0.09, fill: '#ffd93d' }); el(g, 'circle', { cx: 0.15, cy: y - 0.28, r: 0.09, fill: '#ffd93d' });
       hazards.push({ kind: 'thorn', f, at: at + x, g, done: false });
     });
     (ch.h || []).forEach(([a, b]) => {
@@ -261,6 +275,13 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   window.addEventListener('keydown', key); window.addEventListener('keyup', key);
 
   // ---- ready / retry card ----
+  function hazIcons() {
+    const ico = (inner, label) => `<span class="hz"><svg viewBox="-1 -1.2 2 1.4">${inner}</svg>${label}</span>`;
+    let h = ico('<path d="M-0.7 0 L-0.6 -0.6 L-0.4 -0.3 L-0.2 -0.9 L0 -0.35 L0.2 -0.95 L0.4 -0.3 L0.6 -0.65 L0.7 0Z" fill="#3a2346" stroke="#e0245e" stroke-width=".09"/>', 'קוצים');
+    if (L.clouds) h += ico('<ellipse cx="0" cy="-0.45" rx="0.8" ry="0.5" fill="#2b3346"/><path d="M-0.1 -0.1 l-0.2 0.35 l0.25 -0.05 l-0.15 0.35" stroke="#ffd93d" stroke-width=".1" fill="none"/>', 'ענן סערה');
+    if (L.pits) h += ico('<rect x="-0.8" y="-0.5" width="1.6" height="0.7" fill="#1d3557"/><rect x="-0.8" y="-0.3" width="1.6" height="0.1" fill="#3fa9f5"/>', 'בור מים');
+    return h;
+  }
   function showReady(kind) {
     waiting = true; alive = false; cancelAnimationFrame(raf);
     const t = target();
@@ -269,6 +290,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       : `<div class="card"><div class="rtitle">שלב ${levelIdx + 1}</div>
           <p>הטיפות מחליפות צבע כשהן נופלות. תפוס טיפות <b style="color:${COLORS[t]}">${COLOR_NAMES[t]}</b>, ואחר כך את הצבע הבא.</p>
           <div class="rkeys"><span class="k">⬆ קפיצה</span><span class="k">⬇ ירידה</span></div>
+          <div class="rhaz"><span>אלה מורידים לב:</span>${hazIcons()}</div>
           <button class="big wide">▶ יוצאים לדרך</button></div>`;
     ready.classList.add('open');
     ready.querySelector('button').addEventListener('pointerdown', e => { e.preventDefault(); go(); }, { once: true });
@@ -281,11 +303,16 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     alive = true; raf = requestAnimationFrame(t => { last = t; frame(t); });
   }
 
-  function hurt() {
+  function hurt(obj) {
     if (inv > 0 || finished) return;
     hearts--; inv = 1.5; shake = 0.25;
     sfx.bonk();
     renderHUD();
+    const ft = el(gFx, 'text', { x: RX, y: run.y - 2.2, 'font-size': 0.7, 'text-anchor': 'middle', 'font-weight': 800, fill: '#e0245e', class: 'minus' }, '−1 ❤️');
+    setTimeout(() => ft.remove(), 900);
+    host.classList.remove('ouch'); void host.offsetWidth; host.classList.add('ouch');
+    heartsEl.classList.remove('shakeh'); void heartsEl.offsetWidth; heartsEl.classList.add('shakeh');
+    if (obj && obj.g) obj.g.classList.add('hit');
     if (hearts <= 0) {
       // keep the colors caught; refill hearts after a short pause
       setTimeout(() => {
@@ -386,7 +413,9 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       }
       d.g.setAttribute('transform', `translate(${x} ${d.y}) scale(${b === tgt ? 1.2 : 1})`);
       // catch: the drop touches the leprechaun (net and body, not the feet)
-      if (x > RX - 0.9 && x < RX + 0.45 && d.y > run.y - 1.8 && d.y < run.y - 0.15) { drops.splice(k, 1); caughtDrop(d, x); continue; }
+      // catch with the net, at body height: the color you get is the color of the height you are at
+      // (drops passing above the head go behind the leprechaun)
+      if (x > RX - 0.9 && x < RX + 0.45 && Math.abs(d.y - (run.y - 0.8)) < 0.6) { drops.splice(k, 1); caughtDrop(d, x); continue; }
       if (d.y > FLOOR[0] + 0.2 || x > VW + 1) { d.g.remove(); drops.splice(k, 1); }
     }
     for (const h of hearts3) {
@@ -403,23 +432,23 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       const x = screenX(c.at);
       c.g.setAttribute('transform', `translate(${x} 0)`);
       if (x < -0.8 && x > -0.8 - v * 1.1) warnY = c.y;
-      if (x > 0 && !seenHazard.has('cloud')) { seenHazard.add('cloud'); cb.onHazard && cb.onHazard('cloud'); }
-      if (!c.done && Math.abs(x - RX) < 0.8 && Math.abs(c.y - body) < 0.9) { c.done = true; hurt(); }
+      if (x > -1) labelOnce('cloud', c, c.y);
+      if (!c.done && Math.abs(x - RX) < 0.8 && Math.abs(c.y - body) < 0.9) { c.done = true; hurt(c); }
     }
     for (const h of hazards) {
       const x = screenX(h.at);
       h.g.setAttribute('transform', `translate(${x} 0)`);
       if (x < -0.5 && x > -0.5 - v * 1.1) warnY = FLOOR[h.f] - 0.4;
-      if (x > 0 && !seenHazard.has('thorn')) { seenHazard.add('thorn'); cb.onHazard && cb.onHazard('thorn'); }
-      if (!h.done && Math.abs(x - RX) < 0.55 && Math.abs(run.y - FLOOR[h.f]) < 0.45) { h.done = true; hurt(); run.vy = -V0 * 0.6; run.ground = false; }
+      if (x > -1) labelOnce('thorn', h, FLOOR[h.f] - 0.4);
+      if (!h.done && Math.abs(x - RX) < 0.55 && Math.abs(run.y - FLOOR[h.f]) < 0.45) { h.done = true; hurt(h); run.vy = -V0 * 0.6; run.ground = false; }
     }
     for (const pt of pits) {
       const x = screenX(pt.a);
       pt.g.setAttribute('transform', `translate(${x} 0)`);
-      if (x > 0 && !seenHazard.has('pit')) { seenHazard.add('pit'); cb.onHazard && cb.onHazard('pit'); }
-      if (run.ground && Math.abs(run.y - FLOOR[0]) < 0.01 && dist > pt.a + 0.25 && dist < pt.b - 0.25) { hurt(); run.vy = -V0; run.ground = false; }
+      if (x > -2) labelOnce('pit', pt, FLOOR[0] - 0.2);
+      if (run.ground && Math.abs(run.y - FLOOR[0]) < 0.01 && dist > pt.a + 0.25 && dist < pt.b - 0.25) { hurt(pt); run.vy = -V0; run.ground = false; }
     }
-    for (const w of winds) if (screenX(w.a) > 0 && !seenHazard.has('pad')) { seenHazard.add('pad'); cb.onHazard && cb.onHazard('pad'); }
+    for (const w of winds) if (screenX(w.a) > -1) labelOnce('pad', w, FLOOR[w.f] - 0.3);
     warn.setAttribute('visibility', warnY !== null ? 'visible' : 'hidden');
     if (warnY !== null) warn.setAttribute('transform', `translate(0 ${warnY})`);
     for (const arr of [plats, clouds, winds, hearts3, hazards, pits]) for (let k = arr.length - 1; k >= 0; k--) {
