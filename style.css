@@ -109,7 +109,6 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 
 /* game 3 */
 #g3{background:linear-gradient(#5d7ea8 0%,#9fc2e6 55%,#cfe8ff 100%)}
-#g3 .g3.runner{position:absolute;inset:0}
 #g3Host{position:absolute;inset:0;display:flex;align-items:flex-end}
 .g3{width:100%;height:100%}
 .mini{width:110px;height:60px;display:block}
@@ -198,3 +197,17 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 @keyframes burst{to{r:1;opacity:0}}
 .dglow{animation:dglow .8s ease-in-out infinite alternate}
 @keyframes dglow{to{opacity:.6}}
+
+/* platformer: game area above, big buttons below */
+#g3Host{flex-direction:column;align-items:stretch}
+#g3Host .g3.runner{flex:1;min-height:0;width:100%}
+.g3btns{display:flex;gap:12px;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px);background:#4fae45;height:21%;min-height:110px}
+.padbtn{flex:1;border-radius:26px;background:rgba(255,255,255,.95);font-size:46px;font-weight:800;color:#1f2a44;box-shadow:0 6px 0 #2f7d28;touch-action:none}
+.padbtn.on,.padbtn:active{transform:translateY(5px);box-shadow:0 1px 0 #2f7d28;background:#ffd93d}
+.storm{animation:stormbob .9s ease-in-out infinite alternate}
+@keyframes stormbob{to{transform:translateY(.12px)}}
+.storm .bolt{animation:boltb .5s steps(2) infinite}
+@keyframes boltb{50%{opacity:0}}
+.warn{animation:boltb .35s steps(2) infinite}
+.wind path{animation:windp .6s linear infinite;opacity:.85}
+@keyframes windp{50%{opacity:.3}}
