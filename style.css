@@ -212,3 +212,10 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 .warn{animation:boltb .35s steps(2) infinite}
 .wind path{animation:windp .6s linear infinite;opacity:.85}
 @keyframes windp{50%{opacity:.3}}
+
+.minibase.missing{animation:missblink .6s steps(2) infinite;opacity:1!important}
+@keyframes missblink{50%{opacity:.15}}
+.drop3.want{animation:wantp .45s ease-in-out infinite alternate}
+@keyframes wantp{to{filter:brightness(1.35) drop-shadow(0 0 .25px #fff)}}
+.thorn{animation:stormbob .5s ease-in-out infinite alternate}
+.pitwave{animation:windp 1s linear infinite}
