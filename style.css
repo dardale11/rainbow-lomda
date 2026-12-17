@@ -219,3 +219,16 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 @keyframes wantp{to{filter:brightness(1.35) drop-shadow(0 0 .25px #fff)}}
 .thorn{animation:stormbob .5s ease-in-out infinite alternate}
 .pitwave{animation:windp 1s linear infinite}
+
+.g3ready{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.35);z-index:6}
+.g3ready.open{display:flex}
+.g3ready .card{gap:12px;text-align:center}
+.g3ready .rtitle{font-size:24px;font-weight:800}
+.g3ready p{margin:0;font-size:17px;line-height:1.5}
+.rkeys{display:flex;gap:10px}
+.rkeys .k{background:#eef1f6;border-radius:14px;padding:6px 12px;font-weight:700}
+.target .pct{font-weight:800;min-width:42px;text-align:center}
+.mini path.now{stroke:#fff;stroke-dasharray:.03 .02;animation:nowp 1s ease-in-out infinite}
+@keyframes nowp{0%,100%{opacity:1}50%{opacity:.35}}
+.fdrop.want{filter:drop-shadow(0 0 .15px #fff)}
+.band{transition:opacity .4s}
