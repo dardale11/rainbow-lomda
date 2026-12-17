@@ -25,19 +25,21 @@ const SPRITES = {
 Object.values(SPRITES).flat().forEach(src => { const i = new Image(); i.src = src; });
 
 export const G3_LEVELS = [
-  { per: 1, speed: 3.4, maxFloor: 2, clouds: false, wind: false, gusts: false },
-  { per: 2, speed: 3.9, maxFloor: 3, clouds: true, wind: true, gusts: false },
-  { per: 3, speed: 4.4, maxFloor: 3, clouds: true, wind: true, gusts: true },
+  // heartPicks: how many hearts lie somewhere along the level, at random places
+  { per: 1, speed: 4.6, maxFloor: 2, clouds: true, thorns: true, pits: false, wind: true, gusts: false, heartPicks: 1 },
+  { per: 2, speed: 5.3, maxFloor: 3, clouds: true, thorns: true, pits: true, wind: true, gusts: false, heartPicks: 1 },
+  { per: 3, speed: 6.0, maxFloor: 3, clouds: true, thorns: true, pits: true, wind: true, gusts: true, heartPicks: 1 },
 ];
 
 // Hand-made chunks. Distances run forward (leftward on screen). p: platforms [floor, from, to];
-// d: drops [color, at]; s: storm clouds [floor, at]; w: tailwind [floor, from, to]. Every chunk starts and ends on the ground.
+// d: drops [color, at]; s: storm clouds [floor, at]; t: thorn bushes [floor, at]; h: pits in the ground [from, to];
+// w: speed pads [floor, from, to]. Every chunk starts and ends on the ground.
 const CHUNKS = [
-  { len: 10, p: [], d: [[6, 3], [5, 6.5], [6, 8.5]] },
+  { len: 10, p: [], d: [[6, 3], [5, 6.5], [6, 8.5]], t: [[0, 5]] },
   { len: 13, p: [[1, 3, 11]], d: [[4, 6], [3, 9], [6, 12]] },
   { len: 14, p: [[1, 2, 7.5], [2, 5.5, 12]], d: [[4, 4], [2, 8.5], [1, 11]] },
   { len: 14, p: [[1, 1.5, 6], [2, 4.5, 11]], d: [[2, 7], [0, 9.5], [5, 3]] },
-  { len: 13, p: [[1, 2, 6], [1, 8, 12]], d: [[3, 4.5], [6, 7], [4, 10]] },
+  { len: 13, p: [[1, 2, 6], [1, 8, 12]], d: [[3, 4.5], [6, 7], [4, 10]], t: [[0, 9.5]] },
   { len: 14, p: [[1, 1.5, 6], [2, 4.5, 12]], d: [[4, 3], [1, 8], [2, 10.5]] },
   { len: 15, p: [[1, 1, 5], [2, 3.5, 9], [1, 9.5, 14]], d: [[1, 6.5], [0, 8], [3, 12]] },
   { len: 16, p: [[1, 1.5, 6], [2, 4.5, 9.5], [3, 8, 13]], d: [[2, 7], [0, 11], [1, 12.5]], f: 3 },
@@ -45,6 +47,11 @@ const CHUNKS = [
   { len: 13, p: [[1, 3, 10]], d: [[3, 7], [6, 11.5]], s: [[0, 6]], needs: 'clouds' },
   { len: 15, p: [[1, 6, 13]], d: [[5, 4], [3, 10], [4, 12]], w: [[0, 1, 5.5]], needs: 'wind' },
   { len: 16, p: [[1, 1.5, 5], [2, 4, 8], [3, 9.5, 14]], d: [[1, 7], [0, 12.5]], w: [[2, 5, 8]], s: [[0, 11]], needs: 'wind', f: 3 },
+  { len: 14, p: [[1, 3, 11]], d: [[4, 6], [6, 12.5]], t: [[0, 5.5], [0, 8]] },
+  { len: 15, p: [[1, 2, 7], [2, 5, 13]], d: [[2, 9], [1, 12]], t: [[1, 6.5], [0, 9]] },
+  { len: 14, p: [[1, 1.5, 6], [1, 8, 13]], d: [[3, 4], [4, 10.5]], h: [[6, 8]], needs: 'pits' },
+  { len: 12, p: [], d: [[6, 2.5], [5, 7], [6, 10]], h: [[4, 5.8]], s: [[0, 9]], needs: 'pits' },
+  { len: 16, p: [[1, 4, 9], [2, 7, 12]], d: [[3, 6], [2, 11], [5, 14.5]], h: [[9.5, 11.5]], w: [[0, 0.5, 3.5]], t: [[2, 10]], needs: 'pits' },
 ];
 
 const el = (p, tag, attrs = {}, html) => {
@@ -91,9 +98,10 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   hud.innerHTML = `<div class="hearts"></div>`;
   miniHost.appendChild(hud);
   const mini = el(miniHost, 'svg', { viewBox: '0 0 100 54', class: 'mini lg' });
+  const miniBase = [];
   const miniArcs = COLORS.map((c, i) => {
     const r = 46 - i * 5.5;
-    el(mini, 'path', { d: `M${50 - r} 50 A${r} ${r} 0 0 1 ${50 + r} 50`, stroke: '#fff', opacity: 0.55, 'stroke-width': 4.5, fill: 'none' });
+    miniBase.push(el(mini, 'path', { d: `M${50 - r} 50 A${r} ${r} 0 0 1 ${50 + r} 50`, stroke: c, opacity: 0.25, 'stroke-width': 4.5, fill: 'none', class: 'minibase' }));
     return el(mini, 'path', { d: `M${50 - r} 50 A${r} ${r} 0 0 1 ${50 + r} 50`, stroke: c, 'stroke-width': 4.5, fill: 'none', pathLength: 1, 'stroke-dasharray': '0 1', class: 'miniarc' });
   });
   const heartsEl = hud.querySelector('.hearts');
@@ -110,14 +118,25 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   let hearts = 3, inv = 0;
   const run = { y: FLOOR[0], vy: 0, ground: true, coyote: 0, buffer: 0, dropThrough: 0, land: 0, phase: 0 };
   let dist = 0, builtTo = 4, raf = 0, last = 0, alive = true, finished = false;
-  const plats = [], drops = [], clouds = [], winds = [], hearts3 = [];
-  let heartCool = 0;
+  const plats = [], drops = [], clouds = [], winds = [], hearts3 = [], hazards = [], pits = [];
+  let padT = 0;
+  // which chunks (by order) will carry a heart: random, spread over the first ~8 chunks
+  const heartChunks = new Set();
+  while (heartChunks.size < L.heartPicks) heartChunks.add(2 + Math.floor(Math.random() * 7));
+  let chunkNo = 0;
   let boost = 1, gustT = 0, gustWarn = 0, nextGust = 9 + Math.random() * 6, shake = 0;
 
   function renderHUD() {
     heartsEl.innerHTML = [0, 1, 2].map(k => `<span class="${k < hearts ? '' : 'lost'}">❤️</span>`).join('');
     miniArcs.forEach((p, i) => p.setAttribute('stroke-dasharray', `${count[i] / L.per} 1`));
+    // near the end (3 or fewer colors missing) the missing colors blink, in the HUD and on their drops
+    const missing = COLORS.map((_, i) => i).filter(need);
+    const endgame = missing.length <= 3;
+    miniBase.forEach((p, i) => p.classList.toggle('missing', endgame && need(i)));
+    wantColors = endgame ? new Set(missing) : new Set();
+    drops.forEach(d => d.g.classList.toggle('want', wantColors.has(d.c)));
   }
+  let wantColors = new Set();
   renderHUD();
 
   // ---- level building ----
@@ -148,6 +167,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       const y = bandCenter(c);
       el(g, 'circle', { cx: 0, cy: y, r: 0.5, fill: COLORS[c], opacity: 0.3, class: 'dglow' });
       el(g, 'path', { d: dropPath(0, y, 0.8), fill: COLORS[c], stroke: '#fff', 'stroke-width': 0.07 });
+      if (wantColors.has(c)) g.classList.add('want');
       drops.push({ c, at: at + x, y, g, done: false });
     });
     (ch.s || []).forEach(([f, x]) => {
@@ -162,14 +182,30 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       el(g, 'path', { d: `M-0.25 ${y + 0.22} q0.2 -0.14 0.4 0`, stroke: '#ffd93d', 'stroke-width': 0.06, fill: 'none', 'stroke-linecap': 'round' });
       clouds.push({ f, at: at + x, y, g, done: false });
     });
+    (ch.t || []).forEach(([f, x]) => {
+      if (!L.thorns || f > L.maxFloor) return;
+      const g = el(gWorld, 'g', { class: 'thorn' });
+      const y = FLOOR[f];
+      el(g, 'path', { d: `M-0.55 ${y} L-0.45 ${y - 0.45} L-0.3 ${y - 0.2} L-0.15 ${y - 0.65} L0 ${y - 0.25} L0.15 ${y - 0.7} L0.3 ${y - 0.2} L0.45 ${y - 0.5} L0.55 ${y}Z`, fill: '#3a2346', stroke: '#140b1a', 'stroke-width': 0.07, 'stroke-linejoin': 'round' });
+      el(g, 'circle', { cx: -0.12, cy: y - 0.2, r: 0.07, fill: '#ffd93d' }); el(g, 'circle', { cx: 0.12, cy: y - 0.2, r: 0.07, fill: '#ffd93d' });
+      hazards.push({ kind: 'thorn', f, at: at + x, g, done: false });
+    });
+    (ch.h || []).forEach(([a, b]) => {
+      if (!L.pits) return;
+      const g = el(gWorld, 'g');
+      el(g, 'rect', { x: -(b - a), y: FLOOR[0] - 0.02, width: b - a, height: 2.6, fill: '#1d3557' });
+      el(g, 'rect', { x: -(b - a), y: FLOOR[0] + 0.25, width: b - a, height: 0.12, fill: '#3fa9f5', opacity: 0.6, class: 'pitwave' });
+      pits.push({ a: at + a, b: at + b, g });
+    });
     (ch.w || []).forEach(([f, a, b]) => {
       if (!L.wind || f > L.maxFloor) return;
       const g = el(gWorld, 'g', { class: 'wind' });
-      for (let x = a; x < b; x += 0.9) el(g, 'path', { d: `M${-(x - a)} ${FLOOR[f] - 0.25} l-0.35 -0.2 l0 0.4Z`, fill: '#ffffff' });
+      el(g, 'rect', { x: -(b - a), y: FLOOR[f] - 0.12, width: b - a, height: 0.12, rx: 0.06, fill: '#7ff0ff', opacity: 0.8 });
+      for (let x = a; x < b; x += 0.8) el(g, 'path', { d: `M${-(x - a) - 0.45} ${FLOOR[f] - 0.3} l0.3 -0.22 l0 0.12 l0.25 0 l0 0.2 l-0.25 0 l0 0.12Z`, fill: '#ffffff', stroke: '#1f9fb5', 'stroke-width': 0.04 });
       winds.push({ f, a: at + a, b: at + b, g });
     });
-    // a heart to pick up, sometimes, when one was lost
-    if (hearts < 3 && heartCool <= 0 && Math.random() < 0.6) {
+    // a heart to pick up, placed at random along the level
+    if (heartChunks.has(chunkNo)) {
       const opts = [0, ...ch.p.filter(p => p[0] <= L.maxFloor).map(p => p[0])];
       const f = opts[Math.floor(Math.random() * opts.length)];
       const pl = ch.p.find(p => p[0] === f);
@@ -179,9 +215,8 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       el(g, 'circle', { cx: 0, cy: y, r: 0.5, fill: '#ff6b8a', opacity: 0.3, class: 'dglow' });
       el(g, 'path', { d: `M0 ${y + 0.38} C-0.75 ${y - 0.1} -0.45 ${y - 0.62} 0 ${y - 0.25} C0.45 ${y - 0.62} 0.75 ${y - 0.1} 0 ${y + 0.38}Z`, fill: '#ff4d6d', stroke: '#fff', 'stroke-width': 0.07 });
       hearts3.push({ at: at + x, y, g, done: false });
-      heartCool = 2;
     }
-    heartCool--;
+    chunkNo++;
     builtTo += ch.len;
   }
   while (builtTo < 30) addChunk();
@@ -229,8 +264,9 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
 
     // speed: base, tailwind zones, sudden gusts (telegraphed)
     let target = 1;
-    const inWind = winds.some(w => dist >= w.a && dist <= w.b && Math.abs(FLOOR[w.f] - run.y) < 0.3);
-    if (inWind) target = 1.5;
+    const onPad = winds.some(w => dist >= w.a && dist <= w.b && Math.abs(FLOOR[w.f] - run.y) < 0.3);
+    if (onPad) { if (padT <= 0) sfx.combo(); padT = 3.2; }   // a speed pad: boost for a few seconds
+    if (padT > 0) { padT -= dt; target = 1.75; }
     if (L.gusts) {
       nextGust -= dt;
       if (nextGust <= 1 && nextGust > 0) gustWarn = 1;
@@ -241,7 +277,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       if (gustT > 0) { gustT -= dt; target = Math.max(target, 1.4); if (gustT <= 0) nextGust = 8 + Math.random() * 6; }
     }
     boost += (target - boost) * Math.min(1, dt * 4);
-    gustFx.setAttribute('opacity', gustT > 0 ? 0.8 : gustWarn ? 0.35 + 0.3 * Math.sin(t / 60) : 0);
+    gustFx.setAttribute('opacity', gustT > 0 || padT > 0 ? 0.8 : gustWarn ? 0.35 + 0.3 * Math.sin(t / 60) : 0);
     gustFx.setAttribute('transform', `translate(${(t / 6) % 3} 0)`);
 
     const v = finished ? 0 : L.speed * speedMul * boost;
@@ -282,7 +318,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     for (const d of drops) {
       const x = screenX(d.at);
       d.g.setAttribute('transform', `translate(${x} 0)`);
-      if (!d.done && Math.abs(x - RX) < 0.55 && Math.abs(d.y - body) < 0.72) {
+      if (!d.done && x > RX - 0.95 && x < RX + 0.5 && d.y > run.y - 1.95 && d.y < run.y + 0.15) {
         d.done = true; d.g.remove();
         const burst = el(gFx, 'circle', { cx: x, cy: d.y, r: 0.3, fill: 'none', stroke: COLORS[d.c], 'stroke-width': 0.12, class: 'burst' });
         setTimeout(() => burst.remove(), 500);
@@ -299,7 +335,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       h.g.setAttribute('transform', `translate(${x} 0)`);
       if (!h.done && Math.abs(x - RX) < 0.6 && Math.abs(h.y - body) < 0.7) {
         h.done = true; h.g.remove();
-        if (hearts < 3) { hearts++; renderHUD(); sfx.success(); }
+        if (hearts < 3) { hearts++; renderHUD(); sfx.success(); } else sfx.ding(0, 3);
       }
     }
     let warnY = null;
@@ -309,10 +345,20 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       if (x < -0.8 && x > -0.8 - v * 1.1) warnY = c.y;
       if (!c.done && Math.abs(x - RX) < 0.8 && Math.abs(c.y - body) < 0.9) { c.done = true; hurt(); }
     }
+    for (const h of hazards) {
+      const x = screenX(h.at);
+      h.g.setAttribute('transform', `translate(${x} 0)`);
+      if (x < -0.5 && x > -0.5 - v * 1.1) warnY = FLOOR[h.f] - 0.4;
+      if (!h.done && Math.abs(x - RX) < 0.55 && Math.abs(run.y - FLOOR[h.f]) < 0.45) { h.done = true; hurt(); run.vy = -V0 * 0.6; run.ground = false; }
+    }
+    for (const pt of pits) {
+      pt.g.setAttribute('transform', `translate(${screenX(pt.a)} 0)`);
+      if (run.ground && Math.abs(run.y - FLOOR[0]) < 0.01 && dist > pt.a + 0.25 && dist < pt.b - 0.25) { hurt(); run.vy = -V0; run.ground = false; }
+    }
     warn.setAttribute('visibility', warnY !== null ? 'visible' : 'hidden');
     if (warnY !== null) warn.setAttribute('transform', `translate(0 ${warnY})`);
     // forget objects that scrolled off
-    for (const arr of [plats, drops, clouds, winds, hearts3]) for (let k = arr.length - 1; k >= 0; k--) {
+    for (const arr of [plats, drops, clouds, winds, hearts3, hazards, pits]) for (let k = arr.length - 1; k >= 0; k--) {
       const end = arr[k].b ?? arr[k].at;
       if (screenX(end) > VW + 2) { arr[k].g.remove(); arr.splice(k, 1); }
     }
@@ -339,7 +385,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   }
 
   raf = requestAnimationFrame(t => { last = t; frame(t); });
-  if (/[?&]test\b/.test(location.search)) window.__g3 = { run, drops, clouds, plats, count, L, pressUp, pressDown, hurt, hearts3, FLOOR, bandCenter, V0, G_UP, speedMul, get dist() { return dist; }, get hearts() { return hearts; } };
+  if (/[?&]test\b/.test(location.search)) window.__g3 = { run, drops, clouds, plats, count, L, pressUp, pressDown, hurt, hearts3, hazards, pits, FLOOR, bandCenter, V0, G_UP, speedMul, get dist() { return dist; }, get hearts() { return hearts; } };
 
   return {
     pause(p) {

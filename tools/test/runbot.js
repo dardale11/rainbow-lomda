@@ -22,7 +22,11 @@ const { chromium } = require('playwright-core');
           // dodge storm clouds on my floor
           const cl = g.clouds.find(c => !c.done && c.f === fNow && c.at - d0 > 0 && c.at - d0 < 2.4);
           const drop = g.drops.filter(d => !d.done && g.count[d.c] < g.L.per && d.at - d0 > 0.02 && d.at - d0 < 7).sort((a, b) => a.at - b.at)[0];
-          if (cl) {
+          const v2 = v * 1.75;
+          const hz = g.hazards.find(h => !h.done && h.f === fNow && h.at - d0 > 0 && h.at - d0 < 0.16 * v2 + 0.6);
+          const pit = fNow === 0 && g.pits.find(pt => pt.a - d0 > 0 && pt.a - d0 < 0.12 * v2 + 0.4);
+          if (hz || pit) { g.pressUp(); cool = 0.4; }
+          else if (cl) {
             if (platAt(fNow + 1, cl.at)) { g.pressUp(); window.__stats.ups++; } else if (fNow > 0) { g.pressDown(); window.__stats.downs++; }
             cool = 0.5;
           } else if (drop) {
