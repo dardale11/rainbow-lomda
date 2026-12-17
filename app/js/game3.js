@@ -132,8 +132,9 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   const run = { y: FLOOR[0], vy: 0, ground: true, coyote: 0, buffer: 0, dropThrough: 0, land: 0, phase: 0 };
   let dist = 0, builtTo = 4, raf = 0, last = 0, alive = false, started = false, finished = false, waiting = true;
   const plats = [], drops = [], clouds = [], winds = [], hazards = [], pits = [], hearts3 = [];
+  let freezeT = 0;
   let boost = 1, padT = 0, gustT = 0, gustWarn = 0, nextGust = 9 + Math.random() * 6, shake = 0, nextDrop = 0.3;
-  const seenHazard = new Set();
+  const seenHazard = new Set(), hitKinds = new Set();
   const HAZ_LABEL = { thorn: 'קוצים! קפצו מעליהם', cloud: 'ענן סערה! עלו או רדו קומה', pit: 'בור מים! קפצו מעליו', pad: 'האצה!' };
   function labelOnce(kind, obj, y) {
     if (seenHazard.has(kind)) return;
@@ -173,8 +174,10 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     const has = f === 0 || ch.p.some(p => p[0] === f);
     return (has ? 5 : 0) + Math.random() * 3;
   }
+  const safe = ch => !(ch.s || ch.t || ch.h);
   function addChunk() {
-    const opts = CHUNKS.filter(usable);
+    // the first stretch is always safe, so the kid can get the feel before the first danger
+    const opts = CHUNKS.filter(c => usable(c) && (chunkNo >= 2 || safe(c)));
     const ch = opts.map(c => [score(c), c]).sort((a, b) => b[0] - a[0])[Math.random() < 0.7 ? 0 : 1][1];
     const at = builtTo;
     ch.p.filter(p => p[0] <= L.maxFloor).forEach(([f, a, b]) => {
@@ -308,11 +311,22 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     hearts--; inv = 1.5; shake = 0.25;
     sfx.bonk();
     renderHUD();
-    const ft = el(gFx, 'text', { x: RX, y: run.y - 2.2, 'font-size': 0.7, 'text-anchor': 'middle', 'font-weight': 800, fill: '#e0245e', class: 'minus' }, '−1 ❤️');
-    setTimeout(() => ft.remove(), 900);
     host.classList.remove('ouch'); void host.offsetWidth; host.classList.add('ouch');
     heartsEl.classList.remove('shakeh'); void heartsEl.offsetWidth; heartsEl.classList.add('shakeh');
-    if (obj && obj.g) obj.g.classList.add('hit');
+    if (obj && obj.g) { obj.g.classList.add('hit'); const lb = obj.g.querySelector('.hlabel'); if (lb) lb.remove(); }
+    // stop for a moment and say exactly what hit you (longer the first time)
+    const kind = obj ? obj.kind : 'thorn';
+    const first = !hitKinds.has(kind); hitKinds.add(kind);
+    freezeT = first ? 1.6 : 0.7;
+    const msg = { thorn: 'אוי, קוצים!', cloud: 'אוי, ענן סערה!', pit: 'אוי, נפלת לבור!' }[kind] || 'אוי!';
+    const tip = { thorn: 'קפצו מעליהם ⬆', cloud: 'עלו או רדו קומה', pit: 'קפצו מעליו ⬆' }[kind] || '';
+    const bx = Math.max(2.7, Math.min(VW - 2.7, RX - 1)), by = run.y - 3.4;
+    const bub = el(gFx, 'g', { class: 'hitbub' });
+    const w = 5.2, h = first ? 1.55 : 1.0;
+    el(bub, 'rect', { x: bx - w / 2, y: by - h / 2, width: w, height: h, rx: 0.35, fill: '#fff', stroke: '#e0245e', 'stroke-width': 0.09 });
+    el(bub, 'text', { x: bx, y: by + (first ? -0.12 : 0.17), 'font-size': 0.5, 'text-anchor': 'middle', 'font-weight': 800, fill: '#e0245e' }, `${msg} איבדת לב 💔`);
+    if (first) el(bub, 'text', { x: bx, y: by + 0.5, 'font-size': 0.42, 'text-anchor': 'middle', 'font-weight': 700, fill: '#1f2a44' }, tip);
+    setTimeout(() => bub.remove(), (first ? 1.6 : 0.8) * 1000 + 300);
     if (hearts <= 0) {
       // keep the colors caught; refill hearts after a short pause
       setTimeout(() => {
@@ -346,7 +360,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     if (!alive) return;
     let dt = Math.min(0.04, (t - last) / 1000 || 0);
     last = t;
-    if (shake > 0.15) dt *= 0.3;
+    if (freezeT > 0) { freezeT -= dt; dt = 0; }
 
     let want = 1;
     const onPad = winds.some(w => dist >= w.a && dist <= w.b && Math.abs(FLOOR[w.f] - run.y) < 0.3);
