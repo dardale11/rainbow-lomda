@@ -204,11 +204,8 @@ function startLevel(stage, level) {
     $('g3Level').innerHTML = levelPill(key, level);
     game = mountGame3($('g3Host'), $('g3Mini'), level, S.set.speed, {
       onSolved: () => levelDone(),
-      onRetry: () => speak(P.g3Retry),
-      onTarget: (c, first) => { if (!first) { toast(`עכשיו ${COLOR_NAMES[c]}!`, 1100); speak(P.g3Now(c)); } },
-      onHazard: kind => speak(P.g3Hazard[kind]),
+      onTarget: (c, first) => { if (!first) toast(`עכשיו ${COLOR_NAMES[c]}!`, 1100); },
     });
-    speak(P.g3[level]);
     if ($('pause').classList.contains('open')) game.pause(true);
     return;
   }
@@ -218,11 +215,7 @@ function startLevel(stage, level) {
   $('gRestart').classList.remove('hidden');
   const lv = LEVELS[key][level];
   game = mountBoard($('boardHost'), lv, { onSolved: () => levelDone() });
-  if (key === 'g1') speak(level === 0 ? P.g1First : P.g1);
-  else {
-    const c = lv.targets[0].c;
-    speak(lv.targets.length === 1 ? P.g2One(c) : P.g2Many);
-  }
+  // no in-game narration (Dar: the instructions are clear without it); slides and win screens still speak
 }
 
 function levelDone() {
@@ -233,7 +226,6 @@ function levelDone() {
   sfx.success();
   const praise = P.praise(G.level);
   toast(praise + (key === 'g1' ? ' 🌻' : ' 🌷'));
-  speak(key === 'g1' ? P.g1Done(G.level) : P.g2Done(G.level));
   if (lastLevel) return setTimeout(() => showWin('stage'), 1500);
   setTimeout(() => { $('gNext').classList.remove('hidden'); $('gRestart').classList.add('hidden'); }, 800);
 }
