@@ -7,7 +7,7 @@ import { sfx } from './audio.js';
 import { dropPath } from './board.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const VW = 10, VH = 16;
+const VW = 10, VH = 17;
 const FLOOR = [14, 11.8, 9.6, 7.4];          // feet height on floor 0 (ground) .. 3
 const BAND_TOP = 6.3, BAND_H = 1.1;          // band i (0 = red) spans [BAND_TOP + i*BAND_H, +BAND_H]
 const bandCenter = c => BAND_TOP + (c + 0.5) * BAND_H;
@@ -100,7 +100,8 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
 
   // buttons (⬆ on the right, ⬇ on the left)
   const bar = document.createElement('div'); bar.className = 'g3btns';
-  bar.innerHTML = `<button class="padbtn up" aria-label="קפוץ">⬆</button><button class="padbtn down" aria-label="רד">⬇</button>`;
+  const chev = d => `<svg viewBox="0 0 24 24"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  bar.innerHTML = `<button class="padbtn up" aria-label="קפוץ">${chev('M5 15 L12 8 L19 15')}</button><button class="padbtn down" aria-label="רד">${chev('M5 9 L12 16 L19 9')}</button>`;
   host.appendChild(bar);
 
   // ---- state ----
@@ -109,7 +110,8 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   let hearts = 3, inv = 0;
   const run = { y: FLOOR[0], vy: 0, ground: true, coyote: 0, buffer: 0, dropThrough: 0, land: 0, phase: 0 };
   let dist = 0, builtTo = 4, raf = 0, last = 0, alive = true, finished = false;
-  const plats = [], drops = [], clouds = [], winds = [];
+  const plats = [], drops = [], clouds = [], winds = [], hearts3 = [];
+  let heartCool = 0;
   let boost = 1, gustT = 0, gustWarn = 0, nextGust = 9 + Math.random() * 6, shake = 0;
 
   function renderHUD() {
@@ -125,11 +127,12 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     return true;
   }
   function score(ch) {
-    return ch.d.reduce((s, [c]) => s + (need(c) ? 2 : 0), 0) + Math.random() * 1.5;
+    // missing colors weigh most, the rarest-missing (fewest caught) even more
+    return ch.d.reduce((s, [c]) => s + (need(c) ? 4 + (L.per - count[c]) : 0), 0) + Math.random() * 2;
   }
   function addChunk() {
     const opts = CHUNKS.filter(usable);
-    const ch = opts.map(c => [score(c), c]).sort((a, b) => b[0] - a[0])[Math.floor(Math.random() * 2)][1];
+    const ch = opts.map(c => [score(c), c]).sort((a, b) => b[0] - a[0])[Math.random() < 0.75 ? 0 : 1][1];
     const at = builtTo;
     ch.p.filter(p => p[0] <= L.maxFloor).forEach(([f, a, b]) => {
       const g = el(gWorld, 'g');
@@ -165,6 +168,20 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       for (let x = a; x < b; x += 0.9) el(g, 'path', { d: `M${-(x - a)} ${FLOOR[f] - 0.25} l-0.35 -0.2 l0 0.4Z`, fill: '#ffffff' });
       winds.push({ f, a: at + a, b: at + b, g });
     });
+    // a heart to pick up, sometimes, when one was lost
+    if (hearts < 3 && heartCool <= 0 && Math.random() < 0.6) {
+      const opts = [0, ...ch.p.filter(p => p[0] <= L.maxFloor).map(p => p[0])];
+      const f = opts[Math.floor(Math.random() * opts.length)];
+      const pl = ch.p.find(p => p[0] === f);
+      const x = pl ? (pl[1] + pl[2]) / 2 : ch.len / 2;
+      const y = FLOOR[f] - 0.8;
+      const g = el(gWorld, 'g', { class: 'heartpick' });
+      el(g, 'circle', { cx: 0, cy: y, r: 0.5, fill: '#ff6b8a', opacity: 0.3, class: 'dglow' });
+      el(g, 'path', { d: `M0 ${y + 0.38} C-0.75 ${y - 0.1} -0.45 ${y - 0.62} 0 ${y - 0.25} C0.45 ${y - 0.62} 0.75 ${y - 0.1} 0 ${y + 0.38}Z`, fill: '#ff4d6d', stroke: '#fff', 'stroke-width': 0.07 });
+      hearts3.push({ at: at + x, y, g, done: false });
+      heartCool = 2;
+    }
+    heartCool--;
     builtTo += ch.len;
   }
   while (builtTo < 30) addChunk();
@@ -265,7 +282,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     for (const d of drops) {
       const x = screenX(d.at);
       d.g.setAttribute('transform', `translate(${x} 0)`);
-      if (!d.done && Math.abs(x - RX) < 0.55 && Math.abs(d.y - body) < 0.62) {
+      if (!d.done && Math.abs(x - RX) < 0.55 && Math.abs(d.y - body) < 0.72) {
         d.done = true; d.g.remove();
         const burst = el(gFx, 'circle', { cx: x, cy: d.y, r: 0.3, fill: 'none', stroke: COLORS[d.c], 'stroke-width': 0.12, class: 'burst' });
         setTimeout(() => burst.remove(), 500);
@@ -275,6 +292,14 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
           renderHUD();
           if (COLORS.every((_, i) => !need(i))) { finished = true; setTimeout(() => cb.onSolved && cb.onSolved(), 900); }
         } else sfx.pop();
+      }
+    }
+    for (const h of hearts3) {
+      const x = screenX(h.at);
+      h.g.setAttribute('transform', `translate(${x} 0)`);
+      if (!h.done && Math.abs(x - RX) < 0.6 && Math.abs(h.y - body) < 0.7) {
+        h.done = true; h.g.remove();
+        if (hearts < 3) { hearts++; renderHUD(); sfx.success(); }
       }
     }
     let warnY = null;
@@ -287,7 +312,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     warn.setAttribute('visibility', warnY !== null ? 'visible' : 'hidden');
     if (warnY !== null) warn.setAttribute('transform', `translate(0 ${warnY})`);
     // forget objects that scrolled off
-    for (const arr of [plats, drops, clouds, winds]) for (let k = arr.length - 1; k >= 0; k--) {
+    for (const arr of [plats, drops, clouds, winds, hearts3]) for (let k = arr.length - 1; k >= 0; k--) {
       const end = arr[k].b ?? arr[k].at;
       if (screenX(end) > VW + 2) { arr[k].g.remove(); arr.splice(k, 1); }
     }
@@ -314,7 +339,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   }
 
   raf = requestAnimationFrame(t => { last = t; frame(t); });
-  if (/[?&]test\b/.test(location.search)) window.__g3 = { run, drops, clouds, plats, count, L, pressUp, pressDown, FLOOR, bandCenter, V0, G_UP, speedMul, get dist() { return dist; }, get hearts() { return hearts; } };
+  if (/[?&]test\b/.test(location.search)) window.__g3 = { run, drops, clouds, plats, count, L, pressUp, pressDown, hurt, hearts3, FLOOR, bandCenter, V0, G_UP, speedMul, get dist() { return dist; }, get hearts() { return hearts; } };
 
   return {
     pause(p) {

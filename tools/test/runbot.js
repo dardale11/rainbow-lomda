@@ -3,7 +3,7 @@ const { chromium } = require('playwright-core');
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('requestfailed', r => errs.push('FAIL ' + r.url()));
-  for (let lvl = 0; lvl < 3; lvl++) {
+  for (let lvl = 0; lvl < (+process.env.LV || 3); lvl++) {
     await p.goto(`http://localhost:8871/app/?stage=2&level=${lvl}&test`);
     await p.evaluate(() => localStorage.clear());
     await p.goto(`http://localhost:8871/app/?stage=2&level=${lvl}&test`);
@@ -21,7 +21,7 @@ const { chromium } = require('playwright-core');
           const platAt = (f, at) => f === 0 || g.plats.some(p => p.f === f && at >= p.a && at <= p.b);
           // dodge storm clouds on my floor
           const cl = g.clouds.find(c => !c.done && c.f === fNow && c.at - d0 > 0 && c.at - d0 < 2.4);
-          const drop = g.drops.filter(d => !d.done && g.count[d.c] < g.L.per && d.at - d0 > 0.3 && d.at - d0 < 7).sort((a, b) => a.at - b.at)[0];
+          const drop = g.drops.filter(d => !d.done && g.count[d.c] < g.L.per && d.at - d0 > 0.02 && d.at - d0 < 7).sort((a, b) => a.at - b.at)[0];
           if (cl) {
             if (platAt(fNow + 1, cl.at)) { g.pressUp(); window.__stats.ups++; } else if (fNow > 0) { g.pressDown(); window.__stats.downs++; }
             cool = 0.5;

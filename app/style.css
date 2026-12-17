@@ -199,11 +199,12 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 @keyframes dglow{to{opacity:.6}}
 
 /* platformer: game area above, big buttons below */
-#g3Host{flex-direction:column;align-items:stretch}
-#g3Host .g3.runner{flex:1;min-height:0;width:100%}
-.g3btns{display:flex;gap:12px;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px);background:#4fae45;height:21%;min-height:110px}
-.padbtn{flex:1;border-radius:26px;background:rgba(255,255,255,.95);font-size:46px;font-weight:800;color:#1f2a44;box-shadow:0 6px 0 #2f7d28;touch-action:none}
-.padbtn.on,.padbtn:active{transform:translateY(5px);box-shadow:0 1px 0 #2f7d28;background:#ffd93d}
+#g3Host .g3.runner{position:absolute;inset:0;width:100%;height:100%}
+.g3btns{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
+.padbtn{pointer-events:auto;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.42);border:2.5px solid rgba(255,255,255,.85);color:#1f2a44;display:grid;place-items:center;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 3px 10px rgba(0,0,0,.12);touch-action:none;transition:transform .08s,background .08s}
+.padbtn svg{width:34px;height:34px}
+.padbtn.on,.padbtn:active{transform:scale(.9);background:rgba(255,255,255,.8)}
+.heartpick{animation:stormbob .7s ease-in-out infinite alternate}
 .storm{animation:stormbob .9s ease-in-out infinite alternate}
 @keyframes stormbob{to{transform:translateY(.12px)}}
 .storm .bolt{animation:boltb .5s steps(2) infinite}
