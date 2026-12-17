@@ -243,3 +243,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 .rhaz{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-size:14px;font-weight:700}
 .rhaz .hz{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
 .rhaz svg{width:44px;height:30px}
+
+.hearts{font-size:22px}
+.hitbub{animation:bloom .35s}
+.target b{white-space:nowrap}
