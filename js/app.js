@@ -203,7 +203,7 @@ function startLevel(stage, level) {
     show('g3');
     $('g3Level').innerHTML = levelPill(key, level);
     game = mountGame3($('g3Host'), $('g3Mini'), level, S.set.speed, {
-      onSolved: () => levelDone(),
+      onSolved: res => levelDone(res),
       onTarget: (c, first) => { if (!first) toast(`עכשיו ${COLOR_NAMES[c]}!`, 1100); },
     });
     if ($('pause').classList.contains('open')) game.pause(true);
@@ -218,11 +218,14 @@ function startLevel(stage, level) {
   // no in-game narration (Dar: the instructions are clear without it); slides and win screens still speak
 }
 
-function levelDone() {
+function levelDone(res) {
   const key = STAGES[G.stage].game;
-  S.done[key][G.level] = true; save();
+  S.done[key][G.level] = true;
+  if (res && res.stars) { S.stars = S.stars || {}; S.stars[key] = S.stars[key] || []; S.stars[key][G.level] = Math.max(S.stars[key][G.level] || 0, res.stars); }
+  save();
   const lastLevel = G.level === LEVELS[key].length - 1;
-  if (key === 'g3') { if (lastLevel) return showWin('final'); sfx.success(); toast('כל הכבוד! 🌈'); return setTimeout(() => current === 'g3' && startLevel(G.stage, G.level + 1), 1400); }
+  // game 3 already showed its own finish (rainbow run + stars), so go straight on
+  if (key === 'g3') return lastLevel ? showWin('final') : startLevel(G.stage, G.level + 1);
   sfx.success();
   const praise = P.praise(G.level);
   toast(praise + (key === 'g1' ? ' 🌻' : ' 🌷'));
