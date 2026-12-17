@@ -204,12 +204,12 @@ function startLevel(stage, level) {
     $('g3Level').innerHTML = levelPill(key, level);
     game = mountGame3($('g3Host'), $('g3Mini'), level, S.set.speed, {
       onSolved: () => levelDone(),
-      onFail: () => {
-        toast('ננסה שוב! 💪', 1500); speak(P.g3Fail);
-        setTimeout(() => current === 'g3' && startLevel(G.stage, G.level), 1700);
-      },
+      onRetry: () => speak(P.g3Retry),
+      onTarget: (c, first) => { if (!first) { toast(`עכשיו ${COLOR_NAMES[c]}!`, 1100); speak(P.g3Now(c)); } },
+      onHazard: kind => speak(P.g3Hazard[kind]),
     });
     speak(P.g3[level]);
+    if ($('pause').classList.contains('open')) game.pause(true);
     return;
   }
   show('game');
@@ -281,13 +281,14 @@ $('wAgain').onclick = () => { sfx.tap(); startLevel(G.stage, 0); };
 $('wMap').onclick = () => { sfx.tap(); openMap(); };
 
 // ---------- pause ----------
-document.querySelectorAll('[data-act="pause"]').forEach(b => b.addEventListener('click', () => {
-  sfx.tap(); stopSpeech();
+function openPause() {
+  stopSpeech();
   if (game && game.pause) game.pause(true);
   $('pRestart').classList.toggle('hidden', current === 'slides');
   $('pSound').textContent = S.set.sfx || S.set.music ? '🔊' : '🔇';
   $('pause').classList.add('open');
-}));
+}
+document.querySelectorAll('[data-act="pause"]').forEach(b => b.addEventListener('click', () => { sfx.tap(); openPause(); }));
 const closePause = () => { $('pause').classList.remove('open'); if (game && game.pause) game.pause(false); };
 $('pResume').onclick = () => { sfx.tap(); closePause(); };
 $('pMap').onclick = () => { closePause(); openMap(); };
@@ -301,7 +302,11 @@ $('pSound').onclick = () => {
 // pause automatically when the app goes to the background
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { stopSpeech(); stopMusic(); if (game && game.pause) game.pause(true); }
-  else { if (S.set.music && current !== 'start') startMusic(); if (game && game.pause && !$('pause').classList.contains('open')) game.pause(false); }
+  else {
+    if (S.set.music && current !== 'start') startMusic();
+    // coming back: a running game waits behind the pause menu instead of continuing by itself
+    if (current === 'g3' && game) openPause();
+  }
 });
 
 // direct links skip the start screen, so start sound on the first touch anywhere
