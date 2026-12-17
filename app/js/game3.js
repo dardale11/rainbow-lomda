@@ -1,30 +1,50 @@
-// Game 3: a leprechaun runs in the rain and catches drops. Like in a real rainbow, the color a drop sends to
-// the eye depends on its height: high drops are red, low drops are violet. Catch enough drops of every color to
-// fill the rainbow. Puddles and low clouds cost a heart.
+// Game 3: an auto-running platformer. The leprechaun runs left over floors of blocks; the background is split
+// into 7 horizontal color bands, and every drop takes the color of the band it sits in, like a real rainbow
+// (high = red, low = violet). Climbing to a floor is how you reach its colors. Two buttons: ⬆ jump one floor,
+// ⬇ drop through a floor. Storm clouds cost a heart; tailwind arrows (and, later, sudden gusts) speed you up.
 import { COLORS } from './optics.js';
 import { sfx } from './audio.js';
 import { dropPath } from './board.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const VW = 10, VH = 16;
-const GROUND = 12.2;
-const RX = 7.4;                    // runner x (runs left; the sun is behind, on the right)
-const STAND_HEAD = 1.55, DUCK_HEAD = 0.85;
-const G = 42, JUMP_V = 12.4;       // single jump: head peaks ~1.8 higher; double jump ~3.6
-// drop height per color: red highest (needs a double jump), violet lowest (caught while running)
-const DROP_Y = [6.95, 7.5, 8.05, 8.6, 9.15, 9.7, 10.25];
+const FLOOR = [14, 11.8, 9.6, 7.4];          // feet height on floor 0 (ground) .. 3
+const BAND_TOP = 6.3, BAND_H = 1.1;          // band i (0 = red) spans [BAND_TOP + i*BAND_H, +BAND_H]
+const bandCenter = c => BAND_TOP + (c + 0.5) * BAND_H;
+const RX = 7.5;                              // runner screen x (runs left)
+const BODY = 0.8;                            // body center above the feet
+const JUMP_H = 2.7, T_UP = 0.4;
+const V0 = (2 * JUMP_H) / T_UP, G_UP = V0 / T_UP, G_DOWN = G_UP * 1.6;
+const COYOTE = 0.12, BUFFER = 0.15;
 
 const SPRITE_DIR = 'img/lep/';
 const SPRITES = {
   run: [...Array(8)].map((_, i) => `${SPRITE_DIR}run${i}.png`),
-  jump: SPRITE_DIR + 'jump.png', jump2: SPRITE_DIR + 'jump2.png', duck: SPRITE_DIR + 'duck.png', hurt: SPRITE_DIR + 'hurt.png',
+  jump: SPRITE_DIR + 'jump.png', jump2: SPRITE_DIR + 'jump2.png', hurt: SPRITE_DIR + 'hurt.png',
 };
 Object.values(SPRITES).flat().forEach(src => { const i = new Image(); i.src = src; });
 
 export const G3_LEVELS = [
-  { per: 1, speed: 3.2, obstacles: 0.22, kinds: ['puddle'] },
-  { per: 2, speed: 3.8, obstacles: 0.3, kinds: ['puddle', 'lowcloud'] },
-  { per: 3, speed: 4.5, obstacles: 0.38, kinds: ['puddle', 'lowcloud'] },
+  { per: 1, speed: 3.4, maxFloor: 2, clouds: false, wind: false, gusts: false },
+  { per: 2, speed: 3.9, maxFloor: 3, clouds: true, wind: true, gusts: false },
+  { per: 3, speed: 4.4, maxFloor: 3, clouds: true, wind: true, gusts: true },
+];
+
+// Hand-made chunks. Distances run forward (leftward on screen). p: platforms [floor, from, to];
+// d: drops [color, at]; s: storm clouds [floor, at]; w: tailwind [floor, from, to]. Every chunk starts and ends on the ground.
+const CHUNKS = [
+  { len: 10, p: [], d: [[6, 3], [5, 6.5], [6, 8.5]] },
+  { len: 13, p: [[1, 3, 11]], d: [[4, 6], [3, 9], [6, 12]] },
+  { len: 14, p: [[1, 2, 7.5], [2, 5.5, 12]], d: [[4, 4], [2, 8.5], [1, 11]] },
+  { len: 14, p: [[1, 1.5, 6], [2, 4.5, 11]], d: [[2, 7], [0, 9.5], [5, 3]] },
+  { len: 13, p: [[1, 2, 6], [1, 8, 12]], d: [[3, 4.5], [6, 7], [4, 10]] },
+  { len: 14, p: [[1, 1.5, 6], [2, 4.5, 12]], d: [[4, 3], [1, 8], [2, 10.5]] },
+  { len: 15, p: [[1, 1, 5], [2, 3.5, 9], [1, 9.5, 14]], d: [[1, 6.5], [0, 8], [3, 12]] },
+  { len: 16, p: [[1, 1.5, 6], [2, 4.5, 9.5], [3, 8, 13]], d: [[2, 7], [0, 11], [1, 12.5]], f: 3 },
+  { len: 14, p: [[1, 2, 12]], d: [[4, 5], [6, 9]], s: [[1, 8.5]], needs: 'clouds' },
+  { len: 13, p: [[1, 3, 10]], d: [[3, 7], [6, 11.5]], s: [[0, 6]], needs: 'clouds' },
+  { len: 15, p: [[1, 6, 13]], d: [[5, 4], [3, 10], [4, 12]], w: [[0, 1, 5.5]], needs: 'wind' },
+  { len: 16, p: [[1, 1.5, 5], [2, 4, 8], [3, 9.5, 14]], d: [[1, 7], [0, 12.5]], w: [[2, 5, 8]], s: [[0, 11]], needs: 'wind', f: 3 },
 ];
 
 const el = (p, tag, attrs = {}, html) => {
@@ -40,32 +60,32 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   host.innerHTML = '';
   const svg = el(host, 'svg', { viewBox: `0 0 ${VW} ${VH}`, class: 'g3 runner', preserveAspectRatio: 'xMidYMax meet' });
 
-  // scenery: sun behind (right), hills, ground, rain
-  el(svg, 'circle', { cx: VW + 0.4, cy: 8.6, r: 2.2, fill: '#ffd93d', opacity: 0.6, class: 'sunpulse', style: `transform-origin:${VW + 0.4}px 8.6px` });
-  const hills = el(svg, 'g', { opacity: 0.5 });
-  for (let k = 0; k < 4; k++) el(hills, 'ellipse', { cx: k * 5, cy: GROUND + 0.4, rx: 3.4, ry: 1.6, fill: '#7fcf6a' });
-  el(svg, 'rect', { x: -1, y: GROUND, width: VW + 2, height: VH - GROUND + 6, fill: '#6cc95a' });
-  const gStripes = el(svg, 'g');
-  for (let k = 0; k < 8; k++) el(gStripes, 'rect', { x: k * 1.6 - 1.6, y: GROUND + 0.35, width: 0.7, height: 0.12, rx: 0.06, fill: '#58b548' });
+  // background: color bands across the whole sky (the lesson), sun behind on the right
+  COLORS.forEach((c, i) => el(svg, 'rect', { x: -1, y: BAND_TOP + i * BAND_H, width: VW + 2, height: BAND_H, fill: c, opacity: 0.16 }));
+  el(svg, 'circle', { cx: VW + 0.5, cy: 12, r: 2, fill: '#ffd93d', opacity: 0.55, class: 'sunpulse', style: `transform-origin:${VW + 0.5}px 12px` });
   const gRain = el(svg, 'g', { class: 'rainfx' });
-  for (let k = 0; k < 18; k++) {
-    const x = Math.random() * VW, y = 2 + Math.random() * 8;
+  for (let k = 0; k < 16; k++) {
+    const x = Math.random() * VW, y = 1 + Math.random() * 11;
     el(gRain, 'line', { x1: x, y1: y, x2: x - 0.12, y2: y + 0.45, style: `animation-delay:${(Math.random() * 1.2).toFixed(2)}s` });
   }
-  // height guide on the left edge: which color lives at which height
-  const gGuide = el(svg, 'g', { opacity: 0.55 });
-  COLORS.forEach((c, i) => el(gGuide, 'rect', { x: 0, y: DROP_Y[i] - 0.27, width: 0.16, height: 0.54, fill: c }));
+  el(svg, 'rect', { x: -1, y: FLOOR[0], width: VW + 2, height: VH - FLOOR[0] + 6, fill: '#6cc95a' });
+  el(svg, 'rect', { x: -1, y: FLOOR[0], width: VW + 2, height: 0.14, fill: '#4fae45' });
+  const gStripes = el(svg, 'g');
+  for (let k = 0; k < 9; k++) el(gStripes, 'rect', { x: k * 1.6 - 1.6, y: FLOOR[0] + 0.45, width: 0.7, height: 0.12, rx: 0.06, fill: '#58b548' });
 
   const gWorld = el(svg, 'g');
   const gFx = el(svg, 'g');
+  const warn = el(svg, 'g', { visibility: 'hidden', class: 'warn' });
+  el(warn, 'circle', { cx: 0.55, cy: 0, r: 0.42, fill: '#1f2a44' });
+  el(warn, 'text', { x: 0.55, y: 0.2, 'font-size': 0.6, 'text-anchor': 'middle', fill: '#ffd93d', 'font-weight': 800 }, '!');
+  const gustFx = el(svg, 'g', { class: 'gust', opacity: 0 });
+  for (let k = 0; k < 7; k++) el(gustFx, 'line', { x1: 0, y1: 1.5 + k * 1.8, x2: 1.6, y2: 1.5 + k * 1.8, stroke: '#fff', 'stroke-width': 0.08, 'stroke-linecap': 'round' });
 
-  // runner sprite (pre-rendered frames)
-  const K = STAND_HEAD / (116 - 59.5);
-  const SW = 100 * K, SH = 120 * K;
-  const shadow = el(svg, 'ellipse', { cx: RX, cy: GROUND + 0.06, rx: 0.5, ry: 0.09, fill: '#000', opacity: 0.16 });
-  const sprite = el(svg, 'image', { width: SW, height: SH, href: SPRITES.run[0] });
+  const K = 1.55 / (116 - 59.5);
+  const shadow = el(svg, 'ellipse', { cx: RX, ry: 0.09, rx: 0.5, fill: '#000', opacity: 0.16 });
+  const sprite = el(svg, 'image', { width: 100 * K, height: 120 * K, href: SPRITES.run[0] });
 
-  // HUD: hearts + rainbow progress (each band fills as drops of that color are caught)
+  // HUD
   miniHost.innerHTML = '';
   const hud = document.createElement('div'); hud.className = 'g3hud';
   hud.innerHTML = `<div class="hearts"></div>`;
@@ -78,13 +98,19 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   });
   const heartsEl = hud.querySelector('.hearts');
 
+  // buttons (⬆ on the right, ⬇ on the left)
+  const bar = document.createElement('div'); bar.className = 'g3btns';
+  bar.innerHTML = `<button class="padbtn up" aria-label="קפוץ">⬆</button><button class="padbtn down" aria-label="רד">⬇</button>`;
+  host.appendChild(bar);
+
+  // ---- state ----
   const count = COLORS.map(() => 0);
   const need = c => count[c] < L.per;
   let hearts = 3, inv = 0;
-  const run = { y: GROUND, vy: 0, jumps: 0, duck: false, phase: 0 };
-  const things = [];
-  let nextGap = 1.5, travelled = 0, lastKind = 'drop';
-  let raf = 0, last = 0, alive = true, finished = false;
+  const run = { y: FLOOR[0], vy: 0, ground: true, coyote: 0, buffer: 0, dropThrough: 0, land: 0, phase: 0 };
+  let dist = 0, builtTo = 4, raf = 0, last = 0, alive = true, finished = false;
+  const plats = [], drops = [], clouds = [], winds = [];
+  let boost = 1, gustT = 0, gustWarn = 0, nextGust = 9 + Math.random() * 6, shake = 0;
 
   function renderHUD() {
     heartsEl.innerHTML = [0, 1, 2].map(k => `<span class="${k < hearts ? '' : 'lost'}">❤️</span>`).join('');
@@ -92,137 +118,203 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   }
   renderHUD();
 
-  function spawn() {
-    const obstacle = lastKind === 'drop' && Math.random() < L.obstacles;
-    const g = el(gWorld, 'g');
-    let kind, color = -1;
-    if (obstacle) {
-      kind = L.kinds[Math.floor(Math.random() * L.kinds.length)];
-      if (kind === 'puddle') el(g, 'ellipse', { cx: 0, cy: GROUND + 0.08, rx: 0.62, ry: 0.16, fill: '#3fa9f5', opacity: 0.85 });
-      else {
-        el(g, 'ellipse', { cx: 0, cy: 10.2, rx: 0.85, ry: 0.42, fill: '#8a96ab' });
-        el(g, 'ellipse', { cx: 0.35, cy: 9.95, rx: 0.5, ry: 0.35, fill: '#9aa6ba' });
+  // ---- level building ----
+  function usable(ch) {
+    if (ch.needs && !L[ch.needs]) return false;
+    if ((ch.f || 2) > L.maxFloor && !ch.p.every(p => p[0] <= L.maxFloor)) return false;
+    return true;
+  }
+  function score(ch) {
+    return ch.d.reduce((s, [c]) => s + (need(c) ? 2 : 0), 0) + Math.random() * 1.5;
+  }
+  function addChunk() {
+    const opts = CHUNKS.filter(usable);
+    const ch = opts.map(c => [score(c), c]).sort((a, b) => b[0] - a[0])[Math.floor(Math.random() * 2)][1];
+    const at = builtTo;
+    ch.p.filter(p => p[0] <= L.maxFloor).forEach(([f, a, b]) => {
+      const g = el(gWorld, 'g');
+      for (let x = a; x < b - 0.01; x += 1) {
+        const w = Math.min(1, b - x);
+        el(g, 'rect', { x: -(x - a) - w, y: FLOOR[f], width: w - 0.04, height: 0.5, rx: 0.08, fill: '#b9814f', stroke: '#7a4f2b', 'stroke-width': 0.05 });
+        el(g, 'rect', { x: -(x - a) - w, y: FLOOR[f] - 0.04, width: w - 0.04, height: 0.16, rx: 0.06, fill: '#7fd36b' });
       }
-    } else {
-      kind = 'drop';
-      const needed = COLORS.map((_, i) => i).filter(need);
-      color = needed.length && Math.random() < 0.8 ? needed[Math.floor(Math.random() * needed.length)] : Math.floor(Math.random() * 7);
-      const y = DROP_Y[color];
-      el(g, 'circle', { cx: 0, cy: y, r: 0.42, fill: COLORS[color], opacity: 0.3, class: 'dglow' });
-      el(g, 'path', { d: dropPath(0, y, 0.62), fill: COLORS[color], stroke: '#fff', 'stroke-width': 0.06 });
-    }
-    lastKind = kind;
-    things.push({ kind, color, x: -1.2, g, done: false });
-    return kind;
+      plats.push({ f, a: at + a, b: at + b, g });
+    });
+    ch.d.forEach(([c, x]) => {
+      const g = el(gWorld, 'g', { class: 'drop3' });
+      const y = bandCenter(c);
+      el(g, 'circle', { cx: 0, cy: y, r: 0.5, fill: COLORS[c], opacity: 0.3, class: 'dglow' });
+      el(g, 'path', { d: dropPath(0, y, 0.8), fill: COLORS[c], stroke: '#fff', 'stroke-width': 0.07 });
+      drops.push({ c, at: at + x, y, g, done: false });
+    });
+    (ch.s || []).forEach(([f, x]) => {
+      if (!L.clouds) return;
+      const g = el(gWorld, 'g', { class: 'storm' });
+      const y = FLOOR[f] - 0.85;
+      el(g, 'path', { d: `M-0.4 ${y + 0.35} l-0.25 0.5 l0.3 -0.05 l-0.2 0.5 l0.5 -0.65 l-0.3 0.05 l0.2 -0.35Z`, fill: '#ffd93d', class: 'bolt' });
+      el(g, 'ellipse', { cx: 0, cy: y, rx: 0.8, ry: 0.55, fill: '#2b3346', stroke: '#11151f', 'stroke-width': 0.08 });
+      el(g, 'ellipse', { cx: 0.45, cy: y - 0.3, rx: 0.5, ry: 0.42, fill: '#353e54', stroke: '#11151f', 'stroke-width': 0.08 });
+      el(g, 'ellipse', { cx: -0.4, cy: y - 0.25, rx: 0.42, ry: 0.36, fill: '#353e54', stroke: '#11151f', 'stroke-width': 0.08 });
+      el(g, 'path', { d: `M-0.35 ${y - 0.08} l0.15 0.08 M0.15 ${y - 0.08} l-0.15 0.08`, stroke: '#ffd93d', 'stroke-width': 0.07, 'stroke-linecap': 'round' });
+      el(g, 'path', { d: `M-0.25 ${y + 0.22} q0.2 -0.14 0.4 0`, stroke: '#ffd93d', 'stroke-width': 0.06, fill: 'none', 'stroke-linecap': 'round' });
+      clouds.push({ f, at: at + x, y, g, done: false });
+    });
+    (ch.w || []).forEach(([f, a, b]) => {
+      if (!L.wind || f > L.maxFloor) return;
+      const g = el(gWorld, 'g', { class: 'wind' });
+      for (let x = a; x < b; x += 0.9) el(g, 'path', { d: `M${-(x - a)} ${FLOOR[f] - 0.25} l-0.35 -0.2 l0 0.4Z`, fill: '#ffffff' });
+      winds.push({ f, a: at + a, b: at + b, g });
+    });
+    builtTo += ch.len;
   }
+  while (builtTo < 30) addChunk();
 
-  const headY = () => run.y - (run.duck && run.y >= GROUND - 0.001 ? DUCK_HEAD : STAND_HEAD);
+  const screenX = d => RX - (d - dist);           // world distance -> screen x
+  const floorUnder = () => {
+    // highest platform surface at or below the feet, at the runner's position
+    let best = FLOOR[0];
+    for (const p of plats) if (dist >= p.a - 0.3 && dist <= p.b + 0.3 && FLOOR[p.f] >= run.y - 0.001 && FLOOR[p.f] < best) best = FLOOR[p.f];
+    return best;
+  };
+  const currentFloor = () => FLOOR.indexOf(run.y) ;
 
-  function caught(o) {
-    o.done = true;
-    const y = DROP_Y[o.color];
-    o.g.remove();
-    const burst = el(gFx, 'circle', { cx: o.x, cy: y, r: 0.3, fill: 'none', stroke: COLORS[o.color], 'stroke-width': 0.12, class: 'burst' });
-    setTimeout(() => burst.remove(), 500);
-    if (need(o.color)) {
-      count[o.color]++;
-      sfx.ding(o.color, count.reduce((a, b) => a + b, 0));
-      renderHUD();
-      if (COLORS.every((_, i) => !need(i))) { finished = true; setTimeout(() => cb.onSolved && cb.onSolved(), 900); }
-    } else sfx.pop();
+  // ---- input ----
+  function pressUp() { if (!finished) { run.buffer = BUFFER; bar.querySelector('.up').classList.add('on'); } }
+  function pressDown() {
+    if (finished) return;
+    bar.querySelector('.down').classList.add('on');
+    if (run.ground && run.y < FLOOR[0] - 0.01) { run.dropThrough = 0.22; run.ground = false; run.vy = 2; sfx.slide(); }
   }
+  const release = () => bar.querySelectorAll('.padbtn').forEach(b => b.classList.remove('on'));
+  bar.querySelector('.up').addEventListener('pointerdown', e => { e.preventDefault(); pressUp(); if (navigator.vibrate) navigator.vibrate(8); });
+  bar.querySelector('.down').addEventListener('pointerdown', e => { e.preventDefault(); pressDown(); if (navigator.vibrate) navigator.vibrate(8); });
+  bar.addEventListener('pointerup', release); bar.addEventListener('pointerleave', release);
+  const key = e => {
+    if (e.type !== 'keydown' || e.repeat) { if (e.type === 'keyup') release(); return; }
+    if (e.key === 'ArrowUp' || e.key === ' ') { e.preventDefault(); pressUp(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); pressDown(); }
+  };
+  window.addEventListener('keydown', key); window.addEventListener('keyup', key);
 
   function hurt() {
     if (inv > 0 || finished) return;
-    hearts--; inv = 1.1;
+    hearts--; inv = 1.5; shake = 0.25;
     sfx.bonk();
     renderHUD();
     if (hearts <= 0) { finished = true; setTimeout(() => cb.onFail && cb.onFail(), 700); }
   }
 
-  function jump() {
-    if (finished) return;
-    if (run.y >= GROUND - 0.001) { run.vy = -JUMP_V; run.jumps = 1; run.duck = false; sfx.rotate(); }
-    else if (run.jumps === 1) { run.vy = -JUMP_V; run.jumps = 2; sfx.tap(); }
-  }
-
   function frame(t) {
     if (!alive) return;
-    const dt = Math.min(0.04, (t - last) / 1000 || 0);
+    let dt = Math.min(0.04, (t - last) / 1000 || 0);
     last = t;
-    const v = finished ? 0 : L.speed * speedMul;
-    const dx = v * dt;
-    travelled += dx;
-    nextGap -= dx;
-    if (nextGap <= 0 && !finished) {
-      const k = spawn();
-      nextGap = k === 'drop' ? 2.4 + Math.random() * 1.8 : 3.6 + Math.random() * 1.2;
-    }
+    if (shake > 0.15) dt *= 0.3; // tiny hit-stop
 
-    run.vy += G * dt; run.y += run.vy * dt;
-    if (run.y >= GROUND) { run.y = GROUND; run.vy = 0; run.jumps = 0; }
-    if (inv > 0) inv -= dt;
-
-    const hy = headY();
-    // catch box: from a bit above the head (the raised net) down to the feet
-    const top = hy - 0.75, bottom = run.y;
-    for (let k = things.length - 1; k >= 0; k--) {
-      const o = things[k];
-      o.x += dx;
-      o.g.setAttribute('transform', `translate(${o.x} 0)`);
-      if (!o.done) {
-        if (o.kind === 'drop') {
-          const y = DROP_Y[o.color];
-          if (o.x > RX - 0.95 && o.x < RX + 0.35 && y > top && y < bottom) caught(o);
-        } else if (Math.abs(o.x - RX) < 0.5) {
-          const hit = o.kind === 'puddle' ? run.y > GROUND - 0.25 : hy > 9.65 && hy < 11.0;
-          if (hit) { o.done = true; hurt(); }
-        }
+    // speed: base, tailwind zones, sudden gusts (telegraphed)
+    let target = 1;
+    const inWind = winds.some(w => dist >= w.a && dist <= w.b && Math.abs(FLOOR[w.f] - run.y) < 0.3);
+    if (inWind) target = 1.5;
+    if (L.gusts) {
+      nextGust -= dt;
+      if (nextGust <= 1 && nextGust > 0) gustWarn = 1;
+      if (nextGust <= 0 && gustT <= 0) {
+        const cloudSoon = clouds.some(c => !c.done && c.at - dist > 0 && c.at - dist < 9);
+        if (cloudSoon) nextGust = 1.5; else { gustT = 2; gustWarn = 0; sfx.slide(); }
       }
-      if (o.x > VW + 1.5) { o.g.remove(); things.splice(k, 1); }
+      if (gustT > 0) { gustT -= dt; target = Math.max(target, 1.4); if (gustT <= 0) nextGust = 8 + Math.random() * 6; }
+    }
+    boost += (target - boost) * Math.min(1, dt * 4);
+    gustFx.setAttribute('opacity', gustT > 0 ? 0.8 : gustWarn ? 0.35 + 0.3 * Math.sin(t / 60) : 0);
+    gustFx.setAttribute('transform', `translate(${(t / 6) % 3} 0)`);
+
+    const v = finished ? 0 : L.speed * speedMul * boost;
+    dist += v * dt;
+    if (builtTo - dist < 22) addChunk();
+
+    // vertical physics: one-way floors, coyote time, jump buffer, heavier fall
+    run.buffer -= dt; run.coyote -= dt; run.dropThrough -= dt; run.land -= dt;
+    if (run.ground) {
+      run.coyote = COYOTE;
+      if (floorUnder() > run.y + 0.01) { run.ground = false; run.vy = 0; } // walked off an edge
+    }
+    if (run.buffer > 0 && (run.ground || run.coyote > 0)) {
+      run.vy = -V0; run.ground = false; run.coyote = 0; run.buffer = 0; sfx.rotate();
+    }
+    if (!run.ground) {
+      run.vy += (run.vy < 0 ? G_UP : G_DOWN) * dt;
+      const prev = run.y;
+      run.y += run.vy * dt;
+      if (run.vy > 0) {
+        // land on the first surface crossed on the way down
+        let land = null;
+        for (const p of plats) {
+          const s = FLOOR[p.f];
+          if (dist >= p.a - 0.3 && dist <= p.b + 0.3 && prev <= s + 0.001 && run.y >= s && run.dropThrough <= 0) land = land === null ? s : Math.min(land, s);
+        }
+        if (run.y >= FLOOR[0]) land = land === null ? FLOOR[0] : Math.min(land, FLOOR[0]);
+        if (land !== null) { run.y = land; run.vy = 0; run.ground = true; run.land = 0.08; }
+      }
+    }
+    if (inv > 0) inv -= dt;
+    if (shake > 0) shake -= dt;
+
+    // world objects
+    const body = run.y - BODY;
+    for (const p of plats) p.g.setAttribute('transform', `translate(${screenX(p.a)} 0)`);
+    for (const w of winds) w.g.setAttribute('transform', `translate(${screenX(w.a)} 0)`);
+    for (const d of drops) {
+      const x = screenX(d.at);
+      d.g.setAttribute('transform', `translate(${x} 0)`);
+      if (!d.done && Math.abs(x - RX) < 0.55 && Math.abs(d.y - body) < 0.62) {
+        d.done = true; d.g.remove();
+        const burst = el(gFx, 'circle', { cx: x, cy: d.y, r: 0.3, fill: 'none', stroke: COLORS[d.c], 'stroke-width': 0.12, class: 'burst' });
+        setTimeout(() => burst.remove(), 500);
+        if (need(d.c)) {
+          count[d.c]++;
+          sfx.ding(d.c, count.reduce((a, b) => a + b, 0));
+          renderHUD();
+          if (COLORS.every((_, i) => !need(i))) { finished = true; setTimeout(() => cb.onSolved && cb.onSolved(), 900); }
+        } else sfx.pop();
+      }
+    }
+    let warnY = null;
+    for (const c of clouds) {
+      const x = screenX(c.at);
+      c.g.setAttribute('transform', `translate(${x} 0)`);
+      if (x < -0.8 && x > -0.8 - v * 1.1) warnY = c.y;
+      if (!c.done && Math.abs(x - RX) < 0.8 && Math.abs(c.y - body) < 0.9) { c.done = true; hurt(); }
+    }
+    warn.setAttribute('visibility', warnY !== null ? 'visible' : 'hidden');
+    if (warnY !== null) warn.setAttribute('transform', `translate(0 ${warnY})`);
+    // forget objects that scrolled off
+    for (const arr of [plats, drops, clouds, winds]) for (let k = arr.length - 1; k >= 0; k--) {
+      const end = arr[k].b ?? arr[k].at;
+      if (screenX(end) > VW + 2) { arr[k].g.remove(); arr.splice(k, 1); }
     }
 
-    gStripes.setAttribute('transform', `translate(${travelled % 1.6} 0)`);
-    hills.setAttribute('transform', `translate(${(travelled * 0.3) % 5} 0)`);
+    gStripes.setAttribute('transform', `translate(${dist % 1.6} 0)`);
+    svg.style.transform = shake > 0 ? `translate(${(Math.random() - 0.5) * 6}px, ${(Math.random() - 0.5) * 6}px)` : '';
 
-    const onGround = run.y >= GROUND - 0.001;
-    run.phase += dt * (v ? v * 3.4 : 0);
-    let src;
-    if (inv > 0.75) src = SPRITES.hurt;
-    else if (!onGround) src = run.jumps === 2 ? SPRITES.jump2 : SPRITES.jump;
-    else if (run.duck) src = SPRITES.duck;
-    else src = SPRITES.run[Math.floor(run.phase) % 8];
+    // sprite
+    run.phase += dt * v * 3.2;
+    let src = run.ground ? SPRITES.run[Math.floor(run.phase) % 8] : run.vy < 0 ? SPRITES.jump2 : SPRITES.jump;
+    if (inv > 1.2) src = SPRITES.hurt;
     if (sprite.getAttribute('href') !== src) sprite.setAttribute('href', src);
+    const sq = run.land > 0 ? 0.9 : 1;
+    sprite.setAttribute('transform', sq < 1 ? `translate(0 ${run.y * (1 - sq)}) scale(1 ${sq})` : '');
     sprite.setAttribute('x', RX - 52 * K);
     sprite.setAttribute('y', run.y - 116 * K);
-    const air = Math.min(1, (GROUND - run.y) / 4);
+    sprite.setAttribute('opacity', inv > 0 && inv <= 1.2 && Math.floor(inv * 10) % 2 ? 0.4 : 1);
+    const fl = floorUnder();
+    shadow.setAttribute('cx', RX); shadow.setAttribute('cy', fl + 0.04);
+    const air = Math.min(1, (fl - run.y) / 3);
     shadow.setAttribute('rx', 0.5 * (1 - air * 0.5)); shadow.setAttribute('opacity', 0.16 * (1 - air * 0.6));
-    sprite.setAttribute('opacity', inv > 0 && inv <= 0.75 && Math.floor(inv * 10) % 2 ? 0.4 : 1);
 
     raf = requestAnimationFrame(frame);
   }
 
-  // controls: top part = jump (again in the air = double jump), bottom part = duck while held
-  function down(e) {
-    if (finished) return;
-    e.preventDefault();
-    const r = host.getBoundingClientRect();
-    if (e.clientY - r.top < r.height * 0.6) jump();
-    else run.duck = true;
-  }
-  const up = () => { run.duck = false; };
-  const key = e => {
-    if (e.repeat) return;
-    if (e.type === 'keydown' && (e.key === 'ArrowUp' || e.key === ' ')) { e.preventDefault(); jump(); }
-    if (e.key === 'ArrowDown') run.duck = e.type === 'keydown';
-  };
-  host.addEventListener('pointerdown', down);
-  window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', up);
-  window.addEventListener('keydown', key);
-  window.addEventListener('keyup', key);
   raf = requestAnimationFrame(t => { last = t; frame(t); });
-  if (/[?&]test\b/.test(location.search)) window.__g3 = { things, run, L, speedMul, jump, count, DROP_Y, RX, GROUND, STAND_HEAD, G, JUMP_V, get hearts() { return hearts; } };
+  if (/[?&]test\b/.test(location.search)) window.__g3 = { run, drops, clouds, plats, count, L, pressUp, pressDown, FLOOR, bandCenter, V0, G_UP, speedMul, get dist() { return dist; }, get hearts() { return hearts; } };
 
   return {
     pause(p) {
@@ -231,8 +323,6 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     },
     destroy() {
       alive = false; cancelAnimationFrame(raf);
-      host.removeEventListener('pointerdown', down);
-      window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
       window.removeEventListener('keydown', key); window.removeEventListener('keyup', key);
       host.innerHTML = ''; miniHost.innerHTML = '';
     },
