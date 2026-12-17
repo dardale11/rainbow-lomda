@@ -132,10 +132,49 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   const run = { y: FLOOR[0], vy: 0, ground: true, coyote: 0, buffer: 0, dropThrough: 0, land: 0, phase: 0 };
   let dist = 0, builtTo = 4, raf = 0, last = 0, alive = false, started = false, finished = false, waiting = true;
   const plats = [], drops = [], clouds = [], winds = [], hazards = [], pits = [], hearts3 = [];
-  let freezeT = 0;
+  let freezeT = 0, coach = null;
+  const COACH_KEY = 'rainbow-coach-v1';
+  const coached = new Set(JSON.parse(localStorage.getItem(COACH_KEY) || '[]'));
+  const coachEl = document.createElement('div'); coachEl.className = 'g3coach';
+  host.appendChild(coachEl);
+  const COACH = {
+    thorn: { name: 'קוצים', what: 'נגיעה בהם מורידה לב', todo: 'לחצו ⬆ כדי לקפוץ מעליהם', keys: ['up'] },
+    cloud: { name: 'ענן סערה', what: 'נגיעה בו מורידה לב', todo: 'לחצו ⬆ או ⬇ כדי לעקוף אותו', keys: ['up', 'down'] },
+    pit: { name: 'בור מים', what: 'נפילה לתוכו מורידה לב', todo: 'לחצו ⬆ כדי לקפוץ מעליו', keys: ['up'] },
+  };
+  function startCoach(obj, kind) {
+    coach = { obj, kind };
+    obj.safe = true; // the coached hazard can't hurt, even if the jump is a bit off
+    const c = COACH[kind];
+    let keys = c.keys;
+    if (kind === 'cloud' && run.y >= FLOOR[0] - 0.01) keys = ['up'];
+    coach.keys = keys;
+    // spotlight on the hazard
+    const ctm = svg.getScreenCTM(), r = host.getBoundingClientRect();
+    const hx = screenX(obj.at) - (kind === 'pit' ? (obj.b - obj.a) / 2 : 0);
+    const hy = kind === 'pit' ? FLOOR[0] : kind === 'cloud' ? obj.y : FLOOR[obj.f] - 0.4;
+    const px = ctm.a * hx + ctm.e - r.left, py = ctm.d * hy + ctm.f - r.top;
+    coachEl.style.setProperty('--cx', px + 'px'); coachEl.style.setProperty('--cy', py + 'px');
+    coachEl.innerHTML = `<div class="ccard"><div class="cwarn">⚠</div><div><b>${c.name}!</b> ${c.what}.<br>${kind === 'cloud' && keys.length === 1 ? 'לחצו ⬆ כדי לקפוץ מעליו' : c.todo}</div></div>`;
+    coachEl.classList.add('open');
+    keys.forEach(k => bar.querySelector('.' + k).classList.add('coach'));
+  }
+  function endCoach(keyUsed) {
+    if (!coach || !coach.keys.includes(keyUsed)) return false;
+    coached.add(coach.kind); localStorage.setItem(COACH_KEY, JSON.stringify([...coached]));
+    coach = null;
+    coachEl.classList.remove('open');
+    bar.querySelectorAll('.padbtn').forEach(b => b.classList.remove('coach'));
+    return true;
+  }
   let boost = 1, padT = 0, gustT = 0, gustWarn = 0, nextGust = 9 + Math.random() * 6, shake = 0, nextDrop = 0.3;
   const seenHazard = new Set(), hitKinds = new Set();
   const HAZ_LABEL = { thorn: 'קוצים! קפצו מעליהם', cloud: 'ענן סערה! עלו או רדו קומה', pit: 'בור מים! קפצו מעליו', pad: 'האצה!' };
+  function dangerBadge(g, x, y) {
+    const b = el(el(g, 'g', { transform: `translate(${x} ${y})` }), 'g', { class: 'danger' });
+    el(b, 'path', { d: 'M0 -0.42 L0.42 0.3 L-0.42 0.3Z', fill: '#e0245e', stroke: '#fff', 'stroke-width': 0.07, 'stroke-linejoin': 'round' });
+    el(b, 'text', { x: 0, y: 0.22, 'font-size': 0.42, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 800 }, '!');
+  }
   function labelOnce(kind, obj, y) {
     if (seenHazard.has(kind)) return;
     seenHazard.add(kind);
@@ -191,22 +230,26 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     });
     (ch.s || []).forEach(([f, x]) => {
       if (!L.clouds || f > L.maxFloor) return;
-      const g = el(gWorld, 'g', { class: 'storm' });
+      const g = el(gWorld, 'g');
+      const gi = el(g, 'g', { class: 'storm' }); // CSS animation on the inner group, never on the moving one
       const y = FLOOR[f] - 0.85;
-      el(g, 'path', { d: `M-0.4 ${y + 0.35} l-0.25 0.5 l0.3 -0.05 l-0.2 0.5 l0.5 -0.65 l-0.3 0.05 l0.2 -0.35Z`, fill: '#ffd93d', class: 'bolt' });
-      el(g, 'ellipse', { cx: 0, cy: y, rx: 0.8, ry: 0.55, fill: '#2b3346', stroke: '#11151f', 'stroke-width': 0.08 });
-      el(g, 'ellipse', { cx: 0.45, cy: y - 0.3, rx: 0.5, ry: 0.42, fill: '#353e54', stroke: '#11151f', 'stroke-width': 0.08 });
-      el(g, 'ellipse', { cx: -0.4, cy: y - 0.25, rx: 0.42, ry: 0.36, fill: '#353e54', stroke: '#11151f', 'stroke-width': 0.08 });
-      el(g, 'path', { d: `M-0.35 ${y - 0.08} l0.15 0.08 M0.15 ${y - 0.08} l-0.15 0.08`, stroke: '#ffd93d', 'stroke-width': 0.07, 'stroke-linecap': 'round' });
-      el(g, 'path', { d: `M-0.25 ${y + 0.22} q0.2 -0.14 0.4 0`, stroke: '#ffd93d', 'stroke-width': 0.06, fill: 'none', 'stroke-linecap': 'round' });
+      el(gi, 'path', { d: `M-0.4 ${y + 0.35} l-0.25 0.5 l0.3 -0.05 l-0.2 0.5 l0.5 -0.65 l-0.3 0.05 l0.2 -0.35Z`, fill: '#ffd93d', class: 'bolt' });
+      el(gi, 'ellipse', { cx: 0, cy: y, rx: 0.8, ry: 0.55, fill: '#2b3346', stroke: '#11151f', 'stroke-width': 0.08 });
+      el(gi, 'ellipse', { cx: 0.45, cy: y - 0.3, rx: 0.5, ry: 0.42, fill: '#353e54', stroke: '#11151f', 'stroke-width': 0.08 });
+      el(gi, 'ellipse', { cx: -0.4, cy: y - 0.25, rx: 0.42, ry: 0.36, fill: '#353e54', stroke: '#11151f', 'stroke-width': 0.08 });
+      el(gi, 'path', { d: `M-0.35 ${y - 0.08} l0.15 0.08 M0.15 ${y - 0.08} l-0.15 0.08`, stroke: '#ffd93d', 'stroke-width': 0.07, 'stroke-linecap': 'round' });
+      el(gi, 'path', { d: `M-0.25 ${y + 0.22} q0.2 -0.14 0.4 0`, stroke: '#ffd93d', 'stroke-width': 0.06, fill: 'none', 'stroke-linecap': 'round' });
+      dangerBadge(g, 0, y - 1.05);
       clouds.push({ kind: 'cloud', f, at: at + x, y, g, done: false });
     });
     (ch.t || []).forEach(([f, x]) => {
       if (!L.thorns || f > L.maxFloor) return;
-      const g = el(gWorld, 'g', { class: 'thorn' });
+      const g = el(gWorld, 'g');
+      const gi = el(g, 'g', { class: 'thorn' });
       const y = FLOOR[f];
-      el(g, 'path', { d: `M-0.7 ${y} L-0.6 ${y - 0.6} L-0.4 ${y - 0.3} L-0.2 ${y - 0.9} L0 ${y - 0.35} L0.2 ${y - 0.95} L0.4 ${y - 0.3} L0.6 ${y - 0.65} L0.7 ${y}Z`, fill: '#3a2346', stroke: '#e0245e', 'stroke-width': 0.09, 'stroke-linejoin': 'round' });
-      el(g, 'circle', { cx: -0.15, cy: y - 0.28, r: 0.09, fill: '#ffd93d' }); el(g, 'circle', { cx: 0.15, cy: y - 0.28, r: 0.09, fill: '#ffd93d' });
+      el(gi, 'path', { d: `M-0.7 ${y} L-0.6 ${y - 0.6} L-0.4 ${y - 0.3} L-0.2 ${y - 0.9} L0 ${y - 0.35} L0.2 ${y - 0.95} L0.4 ${y - 0.3} L0.6 ${y - 0.65} L0.7 ${y}Z`, fill: '#3a2346', stroke: '#e0245e', 'stroke-width': 0.09, 'stroke-linejoin': 'round' });
+      el(gi, 'circle', { cx: -0.15, cy: y - 0.28, r: 0.09, fill: '#ffd93d' }); el(gi, 'circle', { cx: 0.15, cy: y - 0.28, r: 0.09, fill: '#ffd93d' });
+      dangerBadge(g, 0, y - 1.45);
       hazards.push({ kind: 'thorn', f, at: at + x, g, done: false });
     });
     (ch.h || []).forEach(([a, b]) => {
@@ -214,6 +257,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       const g = el(gWorld, 'g');
       el(g, 'rect', { x: -(b - a), y: FLOOR[0] - 0.02, width: b - a, height: 2.6, fill: '#1d3557' });
       el(g, 'rect', { x: -(b - a), y: FLOOR[0] + 0.25, width: b - a, height: 0.12, fill: '#3fa9f5', opacity: 0.6, class: 'pitwave' });
+      dangerBadge(g, -(b - a) / 2, FLOOR[0] - 0.75);
       pits.push({ kind: 'pit', a: at + a, b: at + b, at: at + a, g });
     });
     (ch.w || []).forEach(([f, a, b]) => {
@@ -229,9 +273,10 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       const pl = ch.p.find(p => p[0] === f);
       const x = pl ? (pl[1] + pl[2]) / 2 : ch.len / 2;
       const y = FLOOR[f] - 0.8;
-      const g = el(gWorld, 'g', { class: 'heartpick' });
-      el(g, 'circle', { cx: 0, cy: y, r: 0.5, fill: '#ff6b8a', opacity: 0.3, class: 'dglow' });
-      el(g, 'path', { d: `M0 ${y + 0.38} C-0.75 ${y - 0.1} -0.45 ${y - 0.62} 0 ${y - 0.25} C0.45 ${y - 0.62} 0.75 ${y - 0.1} 0 ${y + 0.38}Z`, fill: '#ff4d6d', stroke: '#fff', 'stroke-width': 0.07 });
+      const g = el(gWorld, 'g');
+      const gi = el(g, 'g', { class: 'heartpick' });
+      el(gi, 'circle', { cx: 0, cy: y, r: 0.5, fill: '#ff6b8a', opacity: 0.3, class: 'dglow' });
+      el(gi, 'path', { d: `M0 ${y + 0.38} C-0.75 ${y - 0.1} -0.45 ${y - 0.62} 0 ${y - 0.25} C0.45 ${y - 0.62} 0.75 ${y - 0.1} 0 ${y + 0.38}Z`, fill: '#ff4d6d', stroke: '#fff', 'stroke-width': 0.07 });
       hearts3.push({ at: at + x, y, g, done: false });
     }
     chunkNo++;
@@ -260,9 +305,14 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   };
 
   // ---- input ----
-  function pressUp() { if (started && !waiting && !finished) { run.buffer = BUFFER; bar.querySelector('.up').classList.add('on'); } }
+  function pressUp() {
+    if (!started || waiting || finished) return;
+    if (coach && !endCoach('up')) return;
+    run.buffer = BUFFER; bar.querySelector('.up').classList.add('on');
+  }
   function pressDown() {
     if (!started || waiting || finished) return;
+    if (coach && !endCoach('down')) return;
     bar.querySelector('.down').classList.add('on');
     if (run.ground && run.y < FLOOR[0] - 0.01) { run.dropThrough = 0.22; run.ground = false; run.vy = 2; sfx.slide(); }
   }
@@ -361,6 +411,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     let dt = Math.min(0.04, (t - last) / 1000 || 0);
     last = t;
     if (freezeT > 0) { freezeT -= dt; dt = 0; }
+    if (coach) dt = 0;
 
     let want = 1;
     const onPad = winds.some(w => dist >= w.a && dist <= w.b && Math.abs(FLOOR[w.f] - run.y) < 0.3);
@@ -440,27 +491,36 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
         if (hearts < 3) { hearts++; renderHUD(); sfx.success(); } else sfx.ding(0, 3);
       }
     }
+    if (!coach && run.ground) {
+      const fNow = FLOOR.findIndex(y => Math.abs(y - run.y) < 0.01);
+      const lead = 0.38 * v;  // stop about 0.4 s before the hazard
+      const near = (o, l = lead) => { const ahead = o.at - dist; return ahead > 0 && ahead < l; };
+      const cand = [
+        ...hazards.filter(h => !h.done && !h.safe && h.f === fNow && near(h)).map(h => [h, 'thorn']),
+        ...clouds.filter(c => !c.done && !c.safe && c.f === fNow && near(c)).map(c => [c, 'cloud']),
+        // pits: stop right at the edge, a jump from there clears them
+        ...(fNow === 0 ? pits.filter(p => !p.safe && near(p, 0.12 * v + 0.15)).map(p => [p, 'pit']) : []),
+      ].find(([, k]) => !coached.has(k));
+      if (cand) startCoach(cand[0], cand[1]);
+    }
     let warnY = null;
     const body = run.y - 0.8;
     for (const c of clouds) {
       const x = screenX(c.at);
       c.g.setAttribute('transform', `translate(${x} 0)`);
       if (x < -0.8 && x > -0.8 - v * 1.1) warnY = c.y;
-      if (x > -1) labelOnce('cloud', c, c.y);
-      if (!c.done && Math.abs(x - RX) < 0.8 && Math.abs(c.y - body) < 0.9) { c.done = true; hurt(c); }
+      if (!c.done && Math.abs(x - RX) < 0.8 && Math.abs(c.y - body) < 0.9) { c.done = true; if (!c.safe) hurt(c); }
     }
     for (const h of hazards) {
       const x = screenX(h.at);
       h.g.setAttribute('transform', `translate(${x} 0)`);
       if (x < -0.5 && x > -0.5 - v * 1.1) warnY = FLOOR[h.f] - 0.4;
-      if (x > -1) labelOnce('thorn', h, FLOOR[h.f] - 0.4);
-      if (!h.done && Math.abs(x - RX) < 0.55 && Math.abs(run.y - FLOOR[h.f]) < 0.45) { h.done = true; hurt(h); run.vy = -V0 * 0.6; run.ground = false; }
+      if (!h.done && Math.abs(x - RX) < 0.55 && Math.abs(run.y - FLOOR[h.f]) < 0.45) { h.done = true; if (!h.safe) { hurt(h); run.vy = -V0 * 0.6; run.ground = false; } }
     }
     for (const pt of pits) {
       const x = screenX(pt.a);
       pt.g.setAttribute('transform', `translate(${x} 0)`);
-      if (x > -2) labelOnce('pit', pt, FLOOR[0] - 0.2);
-      if (run.ground && Math.abs(run.y - FLOOR[0]) < 0.01 && dist > pt.a + 0.25 && dist < pt.b - 0.25) { hurt(pt); run.vy = -V0; run.ground = false; }
+      if (run.ground && Math.abs(run.y - FLOOR[0]) < 0.01 && dist > pt.a + 0.25 && dist < pt.b - 0.25) { if (!pt.safe) hurt(pt); run.vy = -V0; run.ground = false; }
     }
     for (const w of winds) if (screenX(w.a) > -1) labelOnce('pad', w, FLOOR[w.f] - 0.3);
     warn.setAttribute('visibility', warnY !== null ? 'visible' : 'hidden');
@@ -493,7 +553,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   // draw the first frame (so the scene is visible behind the ready card), then wait for ▶
   alive = true; frame(performance.now()); alive = false; cancelAnimationFrame(raf);
   showReady('start');
-  if (/[?&]test\b/.test(location.search)) window.__g3 = { run, drops, clouds, plats, hazards, pits, hearts3, L, pressUp, pressDown, go, hurt, FLOOR, bandCenter, bandAt, V0, G_UP, speedMul, get target() { return target(); }, get fill() { return fill; }, get step() { return step; }, get dist() { return dist; }, get hearts() { return hearts; }, get waiting() { return waiting; } };
+  if (/[?&]test\b/.test(location.search)) window.__g3 = { get coach() { return coach; }, run, drops, clouds, plats, hazards, pits, hearts3, L, pressUp, pressDown, go, hurt, FLOOR, bandCenter, bandAt, V0, G_UP, speedMul, get target() { return target(); }, get fill() { return fill; }, get step() { return step; }, get dist() { return dist; }, get hearts() { return hearts; }, get waiting() { return waiting; } };
 
   return {
     pause(p) {

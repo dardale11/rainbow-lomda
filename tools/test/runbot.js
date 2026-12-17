@@ -19,6 +19,7 @@ const { chromium } = require('playwright-core');
       const tick = () => {
         const g = window.__g3; if (!g) return requestAnimationFrame(tick);
         if (g.waiting) { g.go(); return requestAnimationFrame(tick); }
+        if (g.coach) { setTimeout(() => g.pressUp(), 300); return requestAnimationFrame(tick); }
         const F = g.FLOOR, r = g.run, d0 = g.dist, v = g.L.speed * g.speedMul;
         const fNow = F.findIndex(y => Math.abs(y - r.y) < 0.01);
         cool -= 1 / 60;

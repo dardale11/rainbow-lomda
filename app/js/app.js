@@ -118,7 +118,7 @@ function openParents() {
 $('setSpeed').onclick = e => { const v = e.target.dataset.v; if (!v) return; S.set.speed = +v; save(); openParents(); };
 let resetArm = 0;
 $('setReset').onclick = () => {
-  if (Date.now() - resetArm < 1500) { S.done = { g1: [], g2: [], g3: [] }; S.seen = {}; save(); toast('ההתקדמות אופסה'); openMap(); }
+  if (Date.now() - resetArm < 1500) { S.done = { g1: [], g2: [], g3: [] }; S.seen = {}; save(); localStorage.removeItem('rainbow-coach-v1'); toast('ההתקדמות אופסה'); openMap(); }
   else { resetArm = Date.now(); toast('לחיצה נוספת לאיפוס'); }
 };
 $('setClose').onclick = () => { $('parents').classList.remove('open'); };
