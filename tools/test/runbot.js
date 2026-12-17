@@ -27,9 +27,9 @@ const { chromium } = require('playwright-core');
         const platAt = (f, at) => f === 0 || g.plats.some(p => p.f === f && at >= p.a && at <= p.b);
         if (r.ground && fNow >= 0 && cool <= 0) {
           const near = (arr, w) => arr.find(h => !h.done && (h.f ?? 0) === fNow && (h.at ?? h.a) - d0 > 0 && (h.at ?? h.a) - d0 < w);
-          const danger = near(g.hazards, 0.25 * v + 0.6) || near(g.clouds, 0.3 * v + 0.9) || (fNow === 0 && g.pits.find(pt => pt.a - d0 > 0 && pt.a - d0 < 0.2 * v + 0.4));
-          if (danger) { if (danger.kind === 'cloud' && fNow > 0 && !platAt(fNow + 1, d0 + 2)) g.pressDown(); else g.pressUp(); cool = 0.4; }
-          else if (want > fNow && platAt(fNow + 1, d0 + 2.2)) { g.pressUp(); cool = 0.4; }
+          const danger = near(g.thorns, 0.25 * v + 0.6) || near(g.storms, 0.3 * v + 0.9) || (fNow === 0 && g.pits.find(pt => pt.a - d0 > 0 && pt.a - d0 < 0.2 * v + 0.4));
+          if (danger) { if (danger.kind === 'cloud' && fNow > 0 && !platAt(fNow + 1, d0 + 2)) g.pressDown(); else g.pressUp(); setTimeout(() => g.release(), 90); cool = 0.4; }
+          else if (want > fNow && platAt(fNow + 1, d0 + 2.2)) { g.pressUp(); setTimeout(() => g.release(), 90); cool = 0.4; }
           else if (want < fNow) { g.pressDown(); cool = 0.4; }
           else if (HOME[g.target] > g.L.maxFloor) {
             const dr = g.drops.find(d => d.band === g.target || (d.y < g.bandCenter(g.target) + 0.4 && d.at - d0 < 1.2 && d.at - d0 > 0.2));
@@ -43,8 +43,8 @@ const { chromium } = require('playwright-core');
     const t0 = Date.now(); let res = 'timeout';
     while (Date.now() - t0 < 240000) {
       await p.waitForTimeout(400);
-      const st = await p.evaluate(l => [!!(JSON.parse(localStorage.getItem('rainbow-lomda-v1') || '{}').done?.g3 || [])[l], window.__g3?.step, window.__g3?.fill], lvl);
-      if (st[0]) { res = 'COMPLETED'; break; }
+      const st = await p.evaluate(l => [false, window.__g3?.step, window.__g3?.fill], lvl);
+      if (await p.$('.g3ready.open .stars')) { const t = await p.textContent('.g3ready .why'); await p.dispatchEvent('.g3ready.open button', 'pointerdown'); res = 'COMPLETED: ' + t.replace(/\s+/g, ' '); await p.waitForTimeout(300); break; }
       res = `timeout at color step ${st[1]} fill ${st[2]}`;
     }
     console.log(`level ${lvl}: ${res} in ${Math.round((Date.now() - t0) / 1000)}s`);

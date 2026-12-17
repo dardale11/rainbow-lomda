@@ -115,6 +115,12 @@
     jump2: { legF: [70, 0], legB: [40, -60], armB: [-160, -150], armF: [150, 175], net: -150, lift: 12, wave: -3, scarfLift: 9, tail: 5, hatTilt: -22, blink: true },
     duck: { legF: [70, -60], legB: [20, -100], armB: [-30, 30], armF: [70, 110], net: -30, squash: 0.55, bob: 5, lean: 22, wave: 1, tail: -2, hatTilt: -4, legScale: 0.85 },
     hurt: { legF: [10, -20], legB: [-10, -30], armB: [-120, -80], armF: [130, 150], net: -120, bob: -2, wave: 3, hatTilt: 14, ouch: true },
+    // swinging the net up to catch a drop (shown for a moment after each catch)
+    swing0: { legF: [20, 10], legB: [-16, -38], armB: [-40, 10], armF: [150, 170], net: -170, bob: -2, wave: 2, tail: 1, hatTilt: -12 },
+    swing1: { legF: [-16, -38], legB: [20, 10], armB: [-20, 30], armF: [120, 150], net: -140, bob: -1, wave: -1, tail: -1, hatTilt: -10 },
+    // a little happy dance for the finish
+    dance0: { legF: [25, 40], legB: [-25, -40], armB: [-150, -120], armF: [150, 120], net: -160, bob: -3, wave: 3, tail: 2, hatTilt: -18, blink: true },
+    dance1: { legF: [-10, 15], legB: [10, -15], armB: [-120, -160], armF: [120, 160], net: -120, bob: 0, wave: -3, tail: -2, hatTilt: 6 },
   };
   window.LEP = { draw, RUN, POSES };
 })();

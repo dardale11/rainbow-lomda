@@ -200,10 +200,15 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 
 /* platformer: game area above, big buttons below */
 #g3Host .g3.runner{position:absolute;inset:0;width:100%;height:100%}
-.g3btns{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
-.padbtn{pointer-events:auto;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.42);border:2.5px solid rgba(255,255,255,.85);color:#1f2a44;display:grid;place-items:center;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 3px 10px rgba(0,0,0,.12);touch-action:none;transition:transform .08s,background .08s}
-.padbtn svg{width:34px;height:34px}
-.padbtn.on,.padbtn:active{transform:scale(.9);background:rgba(255,255,255,.8)}
+.g3btns{position:absolute;left:0;right:0;bottom:0;height:33%;display:flex;pointer-events:none;z-index:7}
+.padbtn{pointer-events:auto;flex:1;background:transparent;display:flex;align-items:flex-end;padding:0 18px calc(env(safe-area-inset-bottom) + 16px);touch-action:none}
+.padbtn.up{justify-content:flex-start}
+.padbtn.down{justify-content:flex-end}
+.padbtn .pv{width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.42);border:2.5px solid rgba(255,255,255,.85);color:#1f2a44;display:grid;place-items:center;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 3px 10px rgba(0,0,0,.12);transition:transform .08s,background .08s}
+.padbtn .pv svg{width:34px;height:34px}
+.padbtn.on .pv,.padbtn:active .pv{transform:scale(.9);background:rgba(255,255,255,.8)}
+.padbtn.coach{z-index:7}
+.padbtn.coach .pv{background:#ffd93d;border-color:#fff;animation:coachp .7s ease-in-out infinite}
 .heartpick{animation:stormbob .7s ease-in-out infinite alternate}
 .storm{animation:stormbob .9s ease-in-out infinite alternate}
 @keyframes stormbob{to{transform:translateY(.12px)}}
@@ -220,7 +225,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 .thorn{animation:stormbob .5s ease-in-out infinite alternate}
 .pitwave{animation:windp 1s linear infinite}
 
-.g3ready{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.35);z-index:6}
+.g3ready{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.35);z-index:9}
 .g3ready.open{display:flex}
 .g3ready .card{gap:12px;text-align:center}
 .g3ready .rtitle{font-size:24px;font-weight:800}
@@ -258,6 +263,27 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 .ccard{position:absolute;top:22%;left:16px;right:16px;background:#fff;border-radius:22px;padding:14px 16px;display:flex;gap:12px;align-items:center;font-size:19px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.25);border:3px solid #e0245e}
 .ccard .cwarn{font-size:38px;color:#e0245e}
 .ccard b{color:#e0245e}
-.padbtn.coach{z-index:7;position:relative;background:#ffd93d;border-color:#fff;animation:coachp .7s ease-in-out infinite}
 @keyframes coachp{50%{transform:scale(1.15);box-shadow:0 0 0 10px rgba(255,217,61,.35)}}
 .g3btns{z-index:7}
+
+.g3hud .coins{font-weight:800;font-size:16px;white-space:nowrap}
+.flyd{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;z-index:8;transition:left .4s ease-in,top .4s ease-in,transform .4s;pointer-events:none}
+.target.pop{animation:bloom .3s}
+.dcloud{animation:stormbob 1.2s ease-in-out infinite alternate}
+.coin{animation:coinspin 1s ease-in-out infinite alternate}
+@keyframes coinspin{to{transform:translateY(-.15px)}}
+.spring.boing{animation:boing .35s}
+@keyframes boing{40%{transform:scaleY(.6)}}
+.poof{animation:poof .4s forwards}
+@keyframes poof{to{opacity:0}}
+.lostd{animation:boltb .3s steps(2) infinite}
+.coinfall{animation:coinfall .7s ease-in forwards}
+@keyframes coinfall{to{transform:translateY(2.4px);opacity:.2}}
+.g3ready .new{background:#fff5c2;border-radius:12px;padding:6px 10px}
+.g3ready .small{font-size:14px;color:#5a6580}
+.stars{display:flex;gap:10px;font-size:52px;line-height:1}
+.stars span{color:#d6dbe6;transform:scale(.6);animation:starpop .4s forwards}
+.stars span.on{color:#ffc928;text-shadow:0 3px 0 #d6aa12}
+@keyframes starpop{to{transform:scale(1)}}
+.why{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#8a93a8;font-weight:700}
+.why .ok{color:#2f9e4a}

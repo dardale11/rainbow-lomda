@@ -49,6 +49,8 @@ export const sfx = {
     tone({ f: midi(n + 12), dur: 0.3, type: 'sine', vol: 0.06 });
     if (streak > 1) tone({ f: midi(84 + Math.min(streak, 12)), t: 0.06, dur: 0.18, type: 'triangle', vol: 0.05 });
   },
+  coin() { if (can()) { tone({ f: midi(88), dur: 0.12, type: 'square', vol: 0.06, filter: 4000 }); tone({ f: midi(95), t: 0.08, dur: 0.35, type: 'square', vol: 0.06, filter: 4000 }); } },
+  spring() { if (can()) tone({ f: 200, dur: 0.35, type: 'triangle', vol: 0.2, slide: 4 }); },
   combo() { if (can()) [79, 83, 86, 91].forEach((n, k) => tone({ f: midi(n), t: 0.25 + k * 0.06, dur: 0.35, type: 'triangle', vol: 0.12 })); },
   pop() { if (can()) tone({ f: 600, dur: 0.12, type: 'sine', vol: 0.15, slide: 2.5 }); },
   success() {
@@ -65,22 +67,49 @@ export const sfx = {
   locked() { if (can()) { tone({ f: 220, dur: 0.1, type: 'square', vol: 0.05, filter: 900 }); tone({ f: 200, t: 0.12, dur: 0.1, type: 'square', vol: 0.05, filter: 900 }); } },
 };
 
-// ---- Background music: slow, soft generative piece (pad chords + sparse pentatonic bells) ----
+// ---- Background music: slow, soft generative piece. In game 3 every completed color adds an instrument
+// (layers 0..7), so a full rainbow = the full song.
 const CHORDS = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]]; // Cmaj7 Am7 Fmaj7 G6
 const PENTA = [72, 74, 76, 79, 81, 84];
-let bar = 0;
+let bar = 0, layers = 0;
+export function setMusicLayers(n) { layers = n; }
+
+let noiseBuf = null;
+function noise(t, dur, vol, hp = 6000) {
+  if (!ctx) return;
+  if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+  const g = ctx.createGain(); const t0 = ctx.currentTime + t;
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f); f.connect(g); g.connect(musicBus); src.start(t0); src.stop(t0 + dur + 0.02);
+}
 
 function playBar() {
   if (!ctx) return;
   const chord = CHORDS[bar % CHORDS.length];
-  const BAR = 4.0;
-  chord.forEach((n, i) => tone({ f: midi(n - 12), dur: BAR + 0.6, type: 'sine', vol: 0.05, attack: 1.2, bus: musicBus }));
+  const BAR = 4.0, BEAT = BAR / 8;
+  chord.forEach(n => tone({ f: midi(n - 12), dur: BAR + 0.6, type: 'sine', vol: 0.05, attack: 1.2, bus: musicBus }));
   tone({ f: midi(chord[0] - 24), dur: BAR, type: 'sine', vol: 0.06, attack: 0.4, bus: musicBus });
   const notes = 3 + Math.floor(Math.random() * 3);
   for (let k = 0; k < notes; k++) {
     const n = PENTA[Math.floor(Math.random() * PENTA.length)];
     tone({ f: midi(n), t: (k * BAR) / notes + Math.random() * 0.2, dur: 1.4, type: 'triangle', vol: 0.035, bus: musicBus, filter: 2500 });
   }
+  // 1: walking bass
+  if (layers >= 1) [0, 2, 4, 6].forEach((b, i) => tone({ f: midi(chord[i % 2 ? 2 : 0] - 24), t: b * BEAT, dur: BEAT * 1.6, type: 'triangle', vol: 0.09, bus: musicBus, filter: 600 }));
+  // 2: soft kick
+  if (layers >= 2) [0, 4].forEach(b => tone({ f: 110, t: b * BEAT, dur: 0.25, type: 'sine', vol: 0.18, slide: 0.35, bus: musicBus }));
+  // 3: arpeggio
+  if (layers >= 3) [...Array(8)].forEach((_, i) => tone({ f: midi(chord[i % 4] + 12), t: i * BEAT, dur: 0.3, type: 'triangle', vol: 0.03, bus: musicBus, filter: 3000 }));
+  // 4: hi-hat
+  if (layers >= 4) [...Array(8)].forEach((_, i) => noise(i * BEAT + BEAT / 2, 0.05, 0.03));
+  // 5: melody
+  if (layers >= 5) [0, 3, 5, 6].forEach((b, i) => tone({ f: midi(chord[(i + bar) % 4] + 24), t: b * BEAT, dur: 0.5, type: 'sine', vol: 0.045, bus: musicBus }));
+  // 6: snare
+  if (layers >= 6) [2, 6].forEach(b => noise(b * BEAT, 0.14, 0.06, 1500));
+  // 7: sparkle counter-melody
+  if (layers >= 7) [1, 2, 5, 7].forEach((b, i) => tone({ f: midi(PENTA[(i * 2 + bar) % PENTA.length] + 12), t: b * BEAT, dur: 0.35, type: 'triangle', vol: 0.03, bus: musicBus }));
   bar++;
 }
 

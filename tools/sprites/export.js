@@ -6,7 +6,7 @@ const { chromium } = require('../test/node_modules/playwright-core');
   const p = await b.newPage({ viewport: { width: 300, height: 300 }, deviceScaleFactor: 2 });
   await p.setContent('<html><body></body></html>');
   await p.addScriptTag({ path: __dirname + '/leprechaun.js' });
-  const frames = [...Array(8)].map((_, i) => ['run' + i, `LEP.RUN[${i}]`]).concat([['jump', 'LEP.POSES.jump'], ['jump2', 'LEP.POSES.jump2'], ['duck', 'LEP.POSES.duck'], ['hurt', 'LEP.POSES.hurt']]);
+  const frames = [...Array(8)].map((_, i) => ['run' + i, `LEP.RUN[${i}]`]).concat([['jump', 'LEP.POSES.jump'], ['jump2', 'LEP.POSES.jump2'], ['duck', 'LEP.POSES.duck'], ['hurt', 'LEP.POSES.hurt'], ['swing0', 'LEP.POSES.swing0'], ['swing1', 'LEP.POSES.swing1'], ['dance0', 'LEP.POSES.dance0'], ['dance1', 'LEP.POSES.dance1']]);
   for (const [name, expr] of frames) {
     await p.evaluate(expr => {
       const pose = Object.assign({}, eval(expr), { lift: 0, noShadow: true });
