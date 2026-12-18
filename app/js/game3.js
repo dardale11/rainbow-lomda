@@ -7,6 +7,7 @@
 import { COLORS, COLOR_NAMES } from './optics.js';
 import { sfx, setMusicLayers } from './audio.js';
 import { dropPath } from './board.js';
+import { icon, iconAt } from './icons.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const VW = 10, VH = 17;
@@ -83,10 +84,12 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   // ---- scenery ----
   const bandRects = COLORS.map((c, i) => el(svg, 'rect', { x: -1, y: BAND_TOP + i * BAND_H, width: VW + 2, height: BAND_H, fill: c, opacity: 0.16, class: 'band' }));
   const sunG = el(svg, 'g');
-  el(sunG, 'circle', { cx: VW + 0.3, cy: 12, r: 2, fill: '#ffd93d', opacity: 0.6, class: 'sunpulse', style: `transform-origin:${VW + 0.3}px 12px` });
-  el(sunG, 'circle', { cx: VW - 1.05, cy: 11.6, r: 0.11, fill: '#1f2a44' });
-  el(sunG, 'circle', { cx: VW - 0.55, cy: 11.6, r: 0.11, fill: '#1f2a44' });
-  el(sunG, 'path', { d: `M${VW - 1.2} 12.1 q0.4 0.35 0.8 0`, stroke: '#1f2a44', 'stroke-width': 0.09, fill: 'none', 'stroke-linecap': 'round' });
+  const SX = VW - 1.3, SY = 2.4;
+  for (let k = 0; k < 10; k++) { const a = (k * Math.PI) / 5; el(sunG, 'line', { x1: SX + Math.cos(a) * 1.0, y1: SY + Math.sin(a) * 1.0, x2: SX + Math.cos(a) * 1.35, y2: SY + Math.sin(a) * 1.35, stroke: '#ffc400', 'stroke-width': 0.14, 'stroke-linecap': 'round' }); }
+  el(sunG, 'circle', { cx: SX, cy: SY, r: 0.82, fill: '#ffd93d', stroke: '#1f2a44', 'stroke-width': 0.07 });
+  el(sunG, 'circle', { cx: SX - 0.28, cy: SY - 0.1, r: 0.09, fill: '#1f2a44' });
+  el(sunG, 'circle', { cx: SX + 0.22, cy: SY - 0.1, r: 0.09, fill: '#1f2a44' });
+  el(sunG, 'path', { d: `M${SX - 0.3} ${SY + 0.22} q0.27 0.25 0.54 0`, stroke: '#1f2a44', 'stroke-width': 0.07, fill: 'none', 'stroke-linecap': 'round' });
   const gRain = el(svg, 'g', { class: 'rainfx' });
   for (let k = 0; k < 16; k++) {
     const x = Math.random() * VW, y = 1 + Math.random() * 11;
@@ -115,7 +118,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   // ---- HUD: coins, the color being collected with a %, and the rainbow so far ----
   miniHost.innerHTML = '';
   const hud = document.createElement('div'); hud.className = 'g3hud';
-  hud.innerHTML = `<div class="coins">🪙 <b>0</b>/3</div><div class="target"><span class="sw"></span><b></b><span class="pct"></span></div>`;
+  hud.innerHTML = `<div class="coins">${icon('coin')}<b>0</b>/3</div><div class="target"><span class="sw"></span><b></b><span class="pct"></span></div>`;
   miniHost.appendChild(hud);
   const mini = el(miniHost, 'svg', { viewBox: '0 0 100 54', class: 'mini lg' });
   const miniBase = [], miniArcs = COLORS.map((c, i) => {
@@ -160,7 +163,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       miniArcs[c].setAttribute('stroke-dasharray', done ? '1 1' : k === step ? `${fill / L.per} 1` : '0 1');
       miniBase[c].classList.toggle('now', k === step && !finished);
     });
-    bandRects.forEach((r, c) => r.setAttribute('opacity', c === t && !finished ? 0.38 : 0.1));
+    bandRects.forEach((r, c) => r.setAttribute('opacity', c === t && !finished ? 0.42 : 0.2));
     coinsEl.textContent = coins;
   }
   renderHUD();
@@ -185,7 +188,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       const w = Math.min(1, b - x);
       if (mv) el(inner, 'ellipse', { cx: -(x - a) - w / 2, cy: 0.15, rx: w * 0.62, ry: 0.32, fill: '#ffffff', stroke: '#b9c8dd', 'stroke-width': 0.05 });
       else {
-        el(inner, 'rect', { x: -(x - a) - w, y: 0, width: w - 0.04, height: 0.5, rx: 0.08, fill: '#b9814f', stroke: '#7a4f2b', 'stroke-width': 0.05 });
+        el(inner, 'rect', { x: -(x - a) - w, y: 0, width: w - 0.04, height: 0.5, rx: 0.08, fill: '#c48a55', stroke: '#1f2a44', 'stroke-width': 0.05 });
         el(inner, 'rect', { x: -(x - a) - w, y: -0.04, width: w - 0.04, height: 0.16, rx: 0.06, fill: '#7fd36b' });
       }
     }
@@ -308,7 +311,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   function spawnDrop(at, y0, color, cloud) {
     const g = el(gDrops, 'g', { class: 'fdrop' });
     const glow = el(g, 'circle', { cx: 0, cy: 0, r: 0.5, fill: '#fff', opacity: 0 });
-    const body = el(g, 'path', { d: dropPath(0, 0, 0.78), fill: '#e6f5ff', stroke: '#fff', 'stroke-width': 0.07 });
+    const body = el(g, 'path', { d: dropPath(0, 0, 0.88), fill: '#e6f5ff', stroke: '#fff', 'stroke-width': 0.08 });
     const d = { at, y: y0, vy: 0, g, glow, body, band: -2, cloud, fixed: color };
     drops.push(d);
     return d;
@@ -359,8 +362,8 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   }
   function sunSays(txt) {
     const g = el(gFx, 'g', { class: 'hitbub' });
-    el(g, 'rect', { x: VW - 3.6, y: 9.9, width: 2.4, height: 0.8, rx: 0.3, fill: '#fff', stroke: '#ffb703', 'stroke-width': 0.07 });
-    el(g, 'text', { x: VW - 2.4, y: 10.45, 'font-size': 0.48, 'text-anchor': 'middle', 'font-weight': 800, fill: '#e07a1f' }, txt);
+    el(g, 'rect', { x: VW - 5.2, y: 2.0, width: 2.6, height: 0.8, rx: 0.3, fill: '#fff', stroke: '#ffb703', 'stroke-width': 0.07 });
+    el(g, 'text', { x: VW - 3.9, y: 2.55, 'font-size': 0.48, 'text-anchor': 'middle', 'font-weight': 800, fill: '#e07a1f' }, txt);
     setTimeout(() => g.remove(), 1100);
   }
 
@@ -442,8 +445,8 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       ${toy}
       <div class="rkeys"><span class="k">⬆ קפיצה (החזיקו לריחוף)</span><span class="k">⬇ ירידה</span></div>
       <div class="rhaz"><span>⚠ מפילים טיפה מהרשת:</span>${hazIcons()}</div>
-      <p class="small">🪙 יש 3 מטבעות זהב מוחבאים במקומות קשים</p>
-      <button class="big wide">▶ יוצאים לדרך</button></div>`;
+      <p class="small">${icon('coin')} יש 3 מטבעות זהב מוחבאים במקומות קשים</p>
+      <button class="big wide"><span>יוצאים לדרך</span>${icon('play')}</button></div>`;
     ready.classList.add('open');
     ready.querySelector('button').addEventListener('pointerdown', e => { e.preventDefault(); go(); }, { once: true });
   }
@@ -571,7 +574,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     if (ending.t >= T1 && !ending.coinsShown) {
       ending.coinsShown = true;
       for (let k = 0; k < coins; k++) setTimeout(() => {
-        const c = el(gFx, 'text', { x: cx - R, y: base - 3, 'font-size': 0.6, 'text-anchor': 'middle', class: 'coinfall' }, '🪙');
+        const c = el(gFx, 'g', { class: 'coinfall' }, iconAt('coin', cx - R, base - 3, 0.7));
         sfx.coin(); setTimeout(() => c.remove(), 700);
       }, 250 + k * 380);
       setTimeout(showStars, 600 + coins * 380);
@@ -579,10 +582,10 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   }
   function showStars() {
     const stars = 1 + (coins >= 3 ? 1 : 0) + (hits <= 2 ? 1 : 0);
-    ready.innerHTML = `<div class="card"><div class="rtitle">הקשת מלאה! 🌈</div>
-      <div class="stars">${[0, 1, 2].map(k => `<span class="${k < stars ? 'on' : ''}" style="animation-delay:${k * 0.25}s">★</span>`).join('')}</div>
-      <div class="why"><span class="ok">★ סיימתם</span><span class="${coins >= 3 ? 'ok' : ''}">★ 3 מטבעות (${coins}/3)</span><span class="${hits <= 2 ? 'ok' : ''}">★ עד 2 פגיעות (${hits})</span></div>
-      <button class="big wide">הבא ▶</button></div>`;
+    ready.innerHTML = `<div class="card"><div class="rtitle">הקשת מלאה!</div>
+      <div class="stars">${[0, 1, 2].map(k => `<span class="${k < stars ? 'on' : ''}" style="animation-delay:${k * 0.25}s">${icon('star')}</span>`).join('')}</div>
+      <div class="why"><span class="ok">סיימתם את השלב</span><span class="${coins >= 3 ? 'ok' : ''}">3 מטבעות (${coins}/3)</span><span class="${hits <= 2 ? 'ok' : ''}">עד 2 פגיעות (${hits})</span></div>
+      <button class="big wide"><span>הבא</span>${icon('play')}</button></div>`;
     ready.classList.add('open');
     ready.querySelector('button').addEventListener('pointerdown', e => { e.preventDefault(); cb.onSolved && cb.onSolved({ stars, coins }); }, { once: true });
   }
@@ -714,7 +717,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
       c.g.setAttribute('transform', `translate(${x} 0)`);
       if (!c.done && Math.abs(x - RX) < 0.7 && Math.abs(c.y - body) < 0.95) {
         c.done = true; c.g.remove(); coins++; renderHUD(); sfx.coin(); burst(x, c.y, '#ffd24a', 12, 3.5);
-        sunSays('🪙 מטבע!');
+        sunSays('מטבע!');
       }
     }
 

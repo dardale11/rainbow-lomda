@@ -17,15 +17,15 @@
 
   <!-- START -->
   <section id="start" class="screen active">
-    <svg class="start-bow" viewBox="0 0 300 160" id="startBow"></svg>
-    <h1>איך נוצרת<br>קשת?</h1>
-    <button class="big" id="startBtn">▶ בואו נתחיל</button>
+    <svg class="start-art" viewBox="0 0 300 260" id="startBow"></svg>
+    <h1 class="title">איך נוצרת<br>קשת?</h1>
+    <button class="big" id="startBtn"><span data-icon="play"></span>בואו נתחיל</button>
   </section>
 
   <!-- MAP -->
   <section id="map" class="screen">
     <div class="hud">
-      <button class="round" id="gear" aria-label="הגדרות הורים">⚙️<svg class="holdring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/></svg></button>
+      <button class="round" id="gear" aria-label="הגדרות הורים"><span data-icon="gear"></span><svg class="holdring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/></svg></button>
       <div class="pill" id="mapProg"></div>
     </div>
     <svg id="mapSvg" viewBox="0 0 300 640" preserveAspectRatio="xMidYMid meet"></svg>
@@ -34,42 +34,42 @@
   <!-- SLIDES -->
   <section id="slides" class="screen">
     <div class="sl-top">
-      <button class="round sm" data-act="pause" aria-label="השהיה">⏸</button>
+      <button class="round sm" data-act="pause" aria-label="השהיה" data-icon="pause"></button>
       <div class="tier" id="slTier"></div>
-      <button class="round sm" id="slSay" aria-label="הקרא שוב">🔊</button>
+      <button class="round sm" id="slSay" aria-label="הקרא שוב" data-icon="sound"></button>
     </div>
-    <div class="sl-art"><svg id="slArt" viewBox="0 0 300 240"></svg><button class="mag" id="slDeep" aria-label="עמוק יותר">🔍</button></div>
+    <div class="sl-art"><svg id="slArt" viewBox="0 0 300 240"></svg><button class="mag" id="slDeep" aria-label="עמוק יותר" data-icon="search"></button></div>
     <p class="sl-txt" id="slTxt"></p>
     <div class="sl-nav">
       <div class="dots" id="slDots"></div>
       <div class="navrow">
-        <button class="arrow ghost" id="slPrev" aria-label="הקודם">→</button>
-        <button class="arrow" id="slNext" aria-label="הבא">←</button>
+        <button class="arrow ghost" id="slPrev" aria-label="הקודם" data-icon="prev"></button>
+        <button class="arrow" id="slNext" aria-label="הבא" data-icon="next"></button>
       </div>
     </div>
     <div class="sheet" id="sheet">
       <div class="grab"></div>
       <div class="sheet-head">
-        <button class="round sm flat" id="shClose" aria-label="סגור">✕</button>
+        <button class="round sm flat" id="shClose" aria-label="סגור" data-icon="close"></button>
         <div class="sheet-title"><span id="shTitle"></span><span class="lvl" id="shLvl"></span></div>
-        <button class="round sm flat" id="shSay" aria-label="הקרא">🔊</button>
+        <button class="round sm flat" id="shSay" aria-label="הקרא" data-icon="sound"></button>
       </div>
       <p class="sheet-txt" id="shTxt"></p>
-      <button class="pill flatpill" id="shDeeper">🔬 עוד יותר עמוק</button>
+      <button class="btn2" id="shDeeper" data-icon="deeper" data-label="עוד יותר עמוק"></button>
     </div>
   </section>
 
   <!-- BOARD GAMES 1-2 -->
   <section id="game" class="screen">
     <div class="hud">
-      <button class="round" data-act="pause" aria-label="השהיה">⏸</button>
+      <button class="round" data-act="pause" aria-label="השהיה" data-icon="pause"></button>
       <div class="pill" id="gLevel"></div>
-      <button class="round" id="gHint" aria-label="רמז">💡</button>
+      <div style="width:52px"></div>
     </div>
     <div id="boardHost"></div>
     <div class="bottom">
-      <button class="round" id="gRestart" aria-label="התחל מחדש">↺</button>
-      <button class="big hidden" id="gNext">הבא ▶</button>
+      <div class="row2"><button class="round" id="gRestart" aria-label="התחל מחדש" data-icon="restart"></button><button class="round" id="gHint" aria-label="רמז" data-icon="hint"></button></div>
+      <button class="big hidden" id="gNext"><span>הבא</span><span data-icon="play"></span></button>
       <div style="width:52px"></div>
     </div>
   </section>
@@ -77,7 +77,7 @@
   <!-- GAME 3 -->
   <section id="g3" class="screen">
     <div class="hud">
-      <button class="round" data-act="pause" aria-label="השהיה">⏸</button>
+      <button class="round" data-act="pause" aria-label="השהיה" data-icon="pause"></button>
       <div id="g3Mini"></div>
       <div class="pill" id="g3Level"></div>
     </div>
@@ -88,20 +88,20 @@
   <section id="win" class="screen">
     <svg id="winSvg" viewBox="0 0 300 600" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="bottom winbar">
-      <button class="round" id="wAgain" aria-label="עוד פעם">↺</button>
-      <button class="big" id="wNext">הבא ▶</button>
-      <button class="round" id="wMap" aria-label="למפה">🗺</button>
+      <button class="round" id="wAgain" aria-label="עוד פעם" data-icon="restart"></button>
+      <button class="big" id="wNext">הבא</button>
+      <button class="round" id="wMap" aria-label="למפה" data-icon="map"></button>
     </div>
   </section>
 
   <!-- PAUSE -->
   <div class="overlay" id="pause">
     <div class="card">
-      <button class="big wide" id="pResume">▶ להמשיך</button>
+      <button class="big wide" id="pResume"><span data-icon="play"></span>להמשיך</button>
       <div class="row">
-        <button class="round" id="pMap" aria-label="למפה">🗺</button>
-        <button class="round" id="pRestart" aria-label="מההתחלה">↺</button>
-        <button class="round" id="pSound" aria-label="קול">🔊</button>
+        <button class="round" id="pMap" aria-label="למפה" data-icon="map"></button>
+        <button class="round" id="pRestart" aria-label="מההתחלה" data-icon="restart"></button>
+        <button class="round" id="pSound" aria-label="קול" data-icon="sound"></button>
       </div>
     </div>
   </div>
@@ -109,11 +109,11 @@
   <!-- PARENTS -->
   <div class="overlay" id="parents">
     <div class="card parents">
-      <h2>אזור הורים</h2>
+      <h2 class="title sm">אזור הורים</h2>
       <label><input type="checkbox" id="setMusic"> מוזיקת רקע</label>
       <label><input type="checkbox" id="setSfx"> צלילים</label>
       <label><input type="checkbox" id="setNarr"> הקראה בקול</label>
-      <label><input type="checkbox" id="setDeep"> כפתור "עמוק יותר" 🔍</label>
+      <label><input type="checkbox" id="setDeep"> כפתור "עמוק יותר" (זכוכית מגדלת)</label>
       <div class="speed">מהירות הריצה (משחק 3):
         <div class="seg" id="setSpeed"><button data-v="0.7">איטי</button><button data-v="1">רגיל</button><button data-v="1.3">מהיר</button></div>
       </div>

@@ -1,6 +1,8 @@
 // Animated SVG illustrations for the explanation slides (viewBox 0 0 300 240).
 import { COLORS } from './optics.js';
 import { flowerSVG } from './board.js';
+import { iconAt } from './icons.js';
+const plant = (x, y) => `<path d="M${x} ${y + 0.32} V${y - 0.02}" stroke="#3c9a4d" stroke-width="0.07" stroke-linecap="round"/><path d="M${x} ${y} q-0.28 -0.04 -0.3 -0.26 q0.24 0 0.3 0.26Z M${x} ${y - 0.04} q0.24 -0.08 0.28 -0.3 q-0.26 0.02 -0.28 0.3Z" fill="#7fd36b" stroke="#1f2a44" stroke-width="0.035"/>`;
 
 const sun = (x, y, r = 30) => `<g class="sunpulse" style="transform-origin:${x}px ${y}px"><circle cx="${x}" cy="${y}" r="${r * 1.45}" fill="#ffd93d" opacity=".28"/><circle cx="${x}" cy="${y}" r="${r}" fill="#ffd93d"/></g>`;
 const fan = (x, y, angles, len, extra = '') => angles.map((a, i) => {
@@ -17,7 +19,7 @@ const bowArcs = (cx, cy, r0, w, op = 1, cls = '') => COLORS.map((c, i) => `<path
 export const ART = {
   sunRays: () => `${sun(150, 120, 34)}${[...Array(12)].map((_, i) => {
     const a = (i * 30 * Math.PI) / 180;
-    return `<line class="ray" style="animation-delay:${(i % 4) * 0.25}s" x1="${150 + Math.cos(a) * 55}" y1="${120 + Math.sin(a) * 55}" x2="${150 + Math.cos(a) * 112}" y2="${120 + Math.sin(a) * 112}" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`;
+    return `<line class="ray" style="animation-delay:${(i % 4) * 0.25}s" x1="${150 + Math.cos(a) * 55}" y1="${120 + Math.sin(a) * 55}" x2="${150 + Math.cos(a) * 112}" y2="${120 + Math.sin(a) * 112}" stroke="#ffc400" stroke-opacity=".75" stroke-width="7" stroke-linecap="round"/>`;
   }).join('')}`,
 
   whiteLight: () => `${sun(55, 60, 30)}
@@ -36,12 +38,12 @@ export const ART = {
   goPlant: () => `${sun(250, 50, 26)}
     <path class="draw" d="M224 50 H70 V180" stroke="#fff6b0" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     <line x1="52" y1="32" x2="88" y2="68" stroke="#1f2a44" stroke-width="7" stroke-linecap="round" transform="rotate(90 70 50)"/>
-    <text x="70" y="212" font-size="40" text-anchor="middle">🌱</text><text x="100" y="98" font-size="34" class="tapHand">👆</text>`,
+    <g transform="translate(70 196) scale(48)">${plant(0, 0)}</g><g class="tapHand">${iconAt('hand', 104, 92, 40)}</g>`,
 
   bend: () => `<rect x="0" y="120" width="300" height="120" fill="#7fc8f5" opacity=".7"/>
-    <text x="270" y="112" font-size="13" text-anchor="end" fill="#1f2a44">אוויר</text><text x="270" y="140" font-size="13" text-anchor="end" fill="#1f2a44">מים</text>
-    <path class="draw" d="M60 20 L150 120 L190 230" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M150 120 L240 220" stroke="#fff" stroke-width="3" stroke-dasharray="5 6" opacity=".7"/>
+    <text x="270" y="112" font-size="15" font-weight="700" text-anchor="end" fill="#1f2a44">אוויר</text><text x="270" y="142" font-size="15" font-weight="700" text-anchor="end" fill="#1f2a44">מים</text>
+    <path class="draw" d="M60 20 L150 120 L190 230" stroke="#ffc400" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 120 L240 220" stroke="#1f2a44" stroke-width="2.5" stroke-dasharray="5 6" opacity=".55"/>
     <g transform="rotate(-18 120 120)"><rect x="112" y="40" width="9" height="80" rx="4" fill="#b9c2d3"/></g><g transform="rotate(-36 116 140)"><rect x="112" y="120" width="9" height="70" rx="4" fill="#b9c2d3" opacity=".9"/></g>`,
 
   split: () => `<polygon points="150,40 230,190 70,190" fill="#c8ecff" stroke="#3fa9f5" stroke-width="3" opacity=".9"/>

@@ -70,13 +70,13 @@
       <path d="M${headX + headR - 3} ${headY - 6} Q${headX + headR + 2} ${headY + 2} ${headX + headR - 5} ${headY + 9} Q${headX + 3} ${headY + headR + 7} ${headX - headR + 4} ${headY + 7} Q${headX - 4} ${headY + 10} ${headX + 3} ${headY + 6} Q${headX + 9} ${headY + 3} ${headX + headR - 3} ${headY - 6}Z" fill="${C.hair}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
       <path d="M${headX - 9} ${headY - 7} q4 -3 8 -1" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
       ${p.blink ? `<path d="M${headX - 8} ${headY - 1.5} q2.5 2 5 0" stroke="${INK}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`
-        : `<ellipse cx="${headX - 5.5}" cy="${headY - 1.5}" rx="2.6" ry="3.4" fill="${INK}"/><circle cx="${headX - 6.3}" cy="${headY - 2.8}" r="1" fill="#fff"/>`}
+        : `<ellipse cx="${headX - 5.5}" cy="${headY - 1.5}" rx="3.1" ry="3.9" fill="${INK}"/><circle cx="${headX - 6.6}" cy="${headY - 3.1}" r="1.3" fill="#fff"/><circle cx="${headX - 4.6}" cy="${headY - 0.2}" r="0.6" fill="#fff"/>`}
       <circle cx="${headX - headR + 1.5}" cy="${headY + 2}" r="3.4" fill="#f2a08a" stroke="${INK}" stroke-width="1.3"/>
-      ${p.ouch ? `<ellipse cx="${headX - 6}" cy="${headY + 8}" rx="2" ry="2.6" fill="${INK}"/>` : `<path d="M${headX - 9} ${headY + 7} q4 3.5 8 0.5" stroke="${INK}" stroke-width="1.5" fill="#fff" stroke-linecap="round"/>`}
+      ${p.ouch || p.open ? `<ellipse cx="${headX - 6}" cy="${headY + 7.5}" rx="2.2" ry="2.8" fill="${INK}"/><ellipse cx="${headX - 6}" cy="${headY + 8.8}" rx="1.3" ry="0.9" fill="#ff8a8a"/>` : `<path d="M${headX - 9.5} ${headY + 6.5} q4.5 4.5 9 0.5" stroke="${INK}" stroke-width="1.6" fill="#fff" stroke-linecap="round"/>`}
       <circle cx="${headX + 2}" cy="${headY + 3}" r="2.6" fill="#ff9aa2" opacity=".55"/>`;
 
     const ht = p.hatTilt ?? -8;
-    const hatY = headY - headR + 5;
+    const hatY = headY - headR + 2.6; // sits a little higher so the eyes show
     const hat = `<g transform="rotate(${ht} ${headX} ${hatY})">
       <path d="M${headX - 9} ${hatY} L${headX - 6} ${hatY - 17} Q${headX + 2} ${hatY - 20} ${headX + 9} ${hatY - 16} L${headX + 11} ${hatY}Z" fill="${C.hat}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round"/>
       <ellipse cx="${headX + 1}" cy="${hatY + 0.5}" rx="${headR + 5}" ry="3.6" fill="${C.hatD}" stroke="${INK}" stroke-width="${OUT}"/>
@@ -93,7 +93,7 @@
       ${stroke(armB)}${stroke(legB)}${boot(legB.foot, p.legB[0] + p.legB[1])}
       ${coat}
       ${stroke(legF)}${boot(legF.foot, p.legF[0] + p.legF[1])}
-      ${face}${hat}
+      <g transform="translate(${headX} ${headY}) scale(1.27) translate(${-headX} ${-headY})">${face}${hat}</g>
       ${net}${stroke(armF)}<circle cx="${hxF}" cy="${hyF}" r="3.3" fill="${C.skin}" stroke="${INK}" stroke-width="1.3"/>
       ${stars}
     </svg>`;
@@ -106,13 +106,13 @@
     const j = (i + 4) % 8;
     return {
       legF: [t, SH[i]], legB: [TH[j], SH[j]],
-      armB: [-t * 0.9, -t * 0.9 + 55], armF: [40 + t * 0.15, 105], net: -60 + t * 0.2,
+      armB: [-t * 0.9, -t * 0.9 + 55], armF: [22 + t * 0.15, 78], net: -48 + t * 0.2,
       bob: [0, -1.2, -2.6, -1.2, 0, -1.2, -2.6, -1.2][i], wave: [0, 1.5, 3, 1.5, 0, -1.5, -3, -1.5][i], tail: [0, 1, 2, 1, 0, -1, -2, -1][i],
     };
   });
   const POSES = {
-    jump: { legF: [55, -20], legB: [-15, -70], armB: [-130, -100], armF: [95, 140], net: -95, lift: 9, wave: 4, scarfLift: 6, tail: 4, hatTilt: -16, legScale: 0.95 },
-    jump2: { legF: [70, 0], legB: [40, -60], armB: [-160, -150], armF: [150, 175], net: -150, lift: 12, wave: -3, scarfLift: 9, tail: 5, hatTilt: -22, blink: true },
+    jump: { open: true, legF: [55, -20], legB: [-15, -70], armB: [-130, -100], armF: [95, 140], net: -95, lift: 9, wave: 4, scarfLift: 6, tail: 4, hatTilt: -16, legScale: 0.95 },
+    jump2: { open: true, legF: [70, 0], legB: [40, -60], armB: [-160, -150], armF: [150, 175], net: -150, lift: 12, wave: -3, scarfLift: 9, tail: 5, hatTilt: -22, blink: true },
     duck: { legF: [70, -60], legB: [20, -100], armB: [-30, 30], armF: [70, 110], net: -30, squash: 0.55, bob: 5, lean: 22, wave: 1, tail: -2, hatTilt: -4, legScale: 0.85 },
     hurt: { legF: [10, -20], legB: [-10, -30], armB: [-120, -80], armF: [130, 150], net: -120, bob: -2, wave: 3, hatTilt: 14, ouch: true },
     // swinging the net up to catch a drop (shown for a moment after each catch)

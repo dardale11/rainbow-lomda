@@ -7,4 +7,4 @@ for (const st of STAGES) {
   for (const sl of st.slides) [sl.t, sl.d2, sl.d3].forEach(t => out.add(t));
 }
 ALL_PHRASES.forEach(t => out.add(t));
-console.log(JSON.stringify([...out].map(t => t.replace(/\*/g, ''))));
+console.log(JSON.stringify([...out].map(t => t.replace(/[*⟦⟧]/g, ''))));
