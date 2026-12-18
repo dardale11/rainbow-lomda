@@ -139,7 +139,7 @@ function renderSlide() {
   $('slPrev').disabled = SL.i === 0;
   const last = SL.i === st.slides.length - 1;
   $('slNext').classList.toggle('play', last);
-  $('slNext').textContent = last ? '▶ בואו נשחק' : '→';
+  $('slNext').textContent = last ? 'בואו נשחק ◀' : '←';
   closeSheet();
   setTimeout(() => current === 'slides' && speak(sl.t, words), 250);
   $('slSay').onclick = () => speak(sl.t, words);
@@ -151,7 +151,7 @@ $('slNext').onclick = () => {
   else { stopSpeech(); S.seen[st.id] = true; save(); startStageGame(SL.stage); }
 };
 $('slPrev').onclick = () => { if (SL.i > 0) { sfx.slide(); SL.i--; renderSlide(); } };
-// swipe between slides: swipe left = next (the next button is on the right)
+// swipe between slides (RTL, like turning a Hebrew page): swipe right = next
 (() => {
   let x0 = null;
   const art = document.querySelector('#slides');
@@ -159,7 +159,7 @@ $('slPrev').onclick = () => { if (SL.i > 0) { sfx.slide(); SL.i--; renderSlide()
   art.addEventListener('touchend', e => {
     if (x0 == null || $('sheet').classList.contains('open')) return;
     const dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (dx < -60) $('slNext').click(); else if (dx > 60 && SL.i > 0) $('slPrev').click();
+    if (dx > 60) $('slNext').click(); else if (dx < -60 && SL.i > 0) $('slPrev').click();
   });
 })();
 
