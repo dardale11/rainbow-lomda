@@ -21,7 +21,7 @@ function key(text) {
   for (const b of new TextEncoder().encode(text)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(16).padStart(8, '0');
 }
-const plain = t => t.replace(/\*/g, '');
+const plain = t => t.replace(/[*⟦⟧]/g, '');
 const norm = w => w.replace(/[^֐-׿a-zA-Z0-9]/g, '');
 
 // Render text into word spans so we can highlight while speaking.
@@ -29,7 +29,14 @@ export function wordify(el, text) {
   el.innerHTML = '';
   const words = [];
   let pos = 0, bold = false;
-  text.split(/(\s+)/).forEach(part => {
+  // ⟦formula⟧ chunks stay whole and left-to-right
+  text.split(/(⟦[^⟧]*⟧|\s+)/).forEach(part => {
+    if (!part) return;
+    if (part.startsWith('⟦')) {
+      const f = part.slice(1, -1);
+      const b = document.createElement('bdi'); b.dir = 'ltr'; b.className = 'fx'; b.textContent = f;
+      el.append(b); pos += f.length; return;
+    }
     if (!part) return;
     if (/^\s+$/.test(part)) { el.append(part); pos += part.length; return; }
     if (part.startsWith('*')) bold = true;

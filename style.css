@@ -299,3 +299,42 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 .qfb{width:100%;display:flex;flex-direction:column;gap:10px}
 .qfb p{margin:0;font-size:16px;line-height:1.5;text-align:center}
 .qfb p.ok{color:#2f9e4a;font-weight:700}
+
+/* ===== visual language pass (UI review) ===== */
+.ic{width:24px;height:24px;display:block;flex:none}
+.round .ic{width:26px;height:26px}
+.round.sm .ic{width:22px;height:22px}
+.big{gap:10px}
+.big .ic{width:24px;height:24px}
+.big .ic path[fill="currentColor"]{fill:#1f2a44}
+.tier{display:flex;align-items:center;gap:6px}
+.tier .ic,.pill .ic{width:18px;height:18px}
+.g3hud .coins{display:flex;align-items:center;gap:4px}
+.g3hud .coins .ic{width:20px;height:20px}
+.title{margin:0;font-weight:800;font-size:40px;line-height:1.1;text-align:center;color:#fff;-webkit-text-stroke:0;
+  text-shadow:0 3px 0 #1f2a44,3px 0 0 #1f2a44,-3px 0 0 #1f2a44,0 -3px 0 #1f2a44,2px 2px 0 #1f2a44,-2px 2px 0 #1f2a44,2px -2px 0 #1f2a44,-2px -2px 0 #1f2a44,0 6px 0 rgba(31,42,68,.35)}
+.title.sm{font-size:20px;color:#1f2a44;text-shadow:none}
+#start h1{-webkit-text-stroke:0}
+.svgtitle{fill:#fff;stroke:#1f2a44;stroke-width:5px;paint-order:stroke;font-weight:800;stroke-linejoin:round}
+.start-art{width:92%}
+#slides{background:#f2fbff}
+.sl-art{aspect-ratio:300/280;background:linear-gradient(#cdeaff,#eef8ff)}
+.arrow{width:64px;height:64px}
+.arrow .ic{width:30px;height:30px}
+.arrow.ghost{width:52px;height:52px}
+.arrow.play{display:flex;gap:8px;align-items:center;font-size:21px;padding:0 22px}
+.mag .ic{width:22px;height:22px;margin:auto}
+.btn2{align-self:center;display:flex;align-items:center;gap:8px;height:48px;border-radius:24px;padding:0 18px;background:#fff;box-shadow:0 4px 0 #c9d3e6;border:2px solid #e3e8f1;font-weight:700;font-size:16px}
+.btn2:active{transform:translateY(3px);box-shadow:0 1px 0 #c9d3e6}
+.sheet-title{font-size:17px}
+.sheet-txt{font-size:18px;font-weight:500}
+.fx{font-weight:600;white-space:nowrap;unicode-bidi:isolate}
+#g3{background:linear-gradient(#7fb2e0 0%,#a9cdef 50%,#d6ecff 100%)}
+.padbtn .pv{background:rgba(255,255,255,.55);border:3px solid #fff}
+.mirror .pad{fill:#ddf0ff;opacity:1;stroke:#3fa9f5;stroke-width:.03}
+.target.dark .flower{opacity:.8;filter:saturate(.85)}
+.row2{display:flex;gap:12px}
+.stars .ic{width:52px;height:52px}
+.stars span{color:inherit;filter:grayscale(1) opacity(.35)}
+.stars span.on{filter:none;text-shadow:none}
+#gNext .ic{width:24px;height:24px}
