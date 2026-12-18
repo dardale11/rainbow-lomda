@@ -287,3 +287,15 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;padding:0}
 @keyframes starpop{to{transform:scale(1)}}
 .why{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#8a93a8;font-weight:700}
 .why .ok{color:#2f9e4a}
+
+.quizcard{width:min(340px,92%);gap:12px}
+.qbadge{font-size:13px;font-weight:800;background:#ffe9a8;border-radius:12px;padding:4px 10px}
+.qq{font-size:20px;font-weight:800;text-align:center;line-height:1.4}
+.qopts{display:flex;gap:8px;width:100%}
+.qopt{flex:1;background:#eef6ff;border-radius:16px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700;font-size:14px;border:3px solid transparent;box-shadow:0 3px 0 #c9d3e6}
+.qopt svg{width:100%;height:64px}
+.qopt.right{border-color:#2f9e4a;background:#e7f8ec}
+.qopt.wrong{border-color:#e0245e;background:#fdecef}
+.qfb{width:100%;display:flex;flex-direction:column;gap:10px}
+.qfb p{margin:0;font-size:16px;line-height:1.5;text-align:center}
+.qfb p.ok{color:#2f9e4a;font-weight:700}

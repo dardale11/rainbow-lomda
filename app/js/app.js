@@ -6,7 +6,7 @@ import { mountGame3, G3_LEVELS } from './game3.js';
 import { COLORS, COLOR_NAMES } from './optics.js';
 import { sfx, unlock, startMusic, stopMusic, settings as audioSettings } from './audio.js';
 import { speak, stop as stopSpeech, wordify, narration, hasVoice } from './speech.js';
-import { P } from './phrases.js';
+import { P, QUIZ } from './phrases.js';
 
 const $ = id => document.getElementById(id);
 const LEVELS = { g1: G1, g2: G2, g3: G3_LEVELS };
@@ -139,7 +139,7 @@ function renderSlide() {
   $('slPrev').disabled = SL.i === 0;
   const last = SL.i === st.slides.length - 1;
   $('slNext').classList.toggle('play', last);
-  $('slNext').textContent = last ? '▶ בוא נשחק' : '→';
+  $('slNext').textContent = last ? '▶ בואו נשחק' : '→';
   closeSheet();
   setTimeout(() => current === 'slides' && speak(sl.t, words), 250);
   $('slSay').onclick = () => speak(sl.t, words);
@@ -225,16 +225,51 @@ function levelDone(res) {
   save();
   const lastLevel = G.level === LEVELS[key].length - 1;
   // game 3 already showed its own finish (rainbow run + stars), so go straight on
-  if (key === 'g3') return lastLevel ? showWin('final') : startLevel(G.stage, G.level + 1);
+  if (key === 'g3') return lastLevel ? showQuiz(G.stage, () => showWin('final')) : startLevel(G.stage, G.level + 1);
   sfx.success();
   const praise = P.praise(G.level);
   toast(praise + (key === 'g1' ? ' 🌻' : ' 🌷'));
-  if (lastLevel) return setTimeout(() => showWin('stage'), 1500);
+  if (lastLevel) return setTimeout(() => showQuiz(G.stage, () => showWin('stage')), 1500);
   setTimeout(() => { $('gNext').classList.remove('hidden'); $('gRestart').classList.add('hidden'); }, 800);
 }
 $('gNext').onclick = () => { sfx.tap(); startLevel(G.stage, G.level + 1); };
 $('gRestart').onclick = () => { sfx.tap(); startLevel(G.stage, G.level); };
 $('gHint').onclick = () => { sfx.tap(); game && game.hint && game.hint(); };
+
+// ---------- quiz: one prediction question per stage, no penalty ----------
+const QART = {
+  down: '<line x1="92" y1="30" x2="52" y2="30" stroke="#ffd93d" stroke-width="6" stroke-linecap="round"/><line x1="38" y1="44" x2="62" y2="16" stroke="#1f2a44" stroke-width="5" stroke-linecap="round"/><path d="M50 32 L50 70" stroke="#ffd93d" stroke-width="6" stroke-linecap="round"/><path d="M42 62 L50 74 L58 62" fill="none" stroke="#ffd93d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+  up: '<line x1="92" y1="50" x2="52" y2="50" stroke="#ffd93d" stroke-width="6" stroke-linecap="round"/><line x1="38" y1="64" x2="62" y2="36" stroke="#1f2a44" stroke-width="5" stroke-linecap="round"/><path d="M50 48 L50 10" stroke="#ffd93d" stroke-width="6" stroke-linecap="round"/><path d="M42 18 L50 6 L58 18" fill="none" stroke="#ffd93d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+  through: '<line x1="92" y1="40" x2="10" y2="40" stroke="#ffd93d" stroke-width="6" stroke-linecap="round"/><line x1="38" y1="54" x2="62" y2="26" stroke="#1f2a44" stroke-width="5" stroke-linecap="round"/><path d="M20 32 L8 40 L20 48" fill="none" stroke="#ffd93d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+  c0: '<circle cx="50" cy="40" r="26" fill="#ff4d4d" stroke="#fff" stroke-width="4"/>',
+  c3: '<circle cx="50" cy="40" r="26" fill="#4cd97b" stroke="#fff" stroke-width="4"/>',
+  c6: '<circle cx="50" cy="40" r="26" fill="#b061f0" stroke="#fff" stroke-width="4"/>',
+};
+const person = '<circle cx="50" cy="50" r="7" fill="#2b3b5c"/><path d="M40 78 Q40 60 50 59 Q60 60 60 78Z" fill="#3a4d74"/>';
+const rain = '<g stroke="#7fb2e0" stroke-width="2">' + [8, 16, 24].map(x => `<line x1="${x}" y1="20" x2="${x - 3}" y2="34"/><line x1="${x + 4}" y1="44" x2="${x + 1}" y2="58"/>`).join('') + '</g>';
+QART.front = rain + person + '<circle cx="18" cy="70" r="10" fill="#ffd93d"/>';
+QART.behind = rain + person + '<circle cx="84" cy="66" r="10" fill="#ffd93d"/>';
+QART.above = rain + person + '<circle cx="50" cy="16" r="10" fill="#ffd93d"/>';
+
+function showQuiz(stage, then) {
+  const z = QUIZ[stage];
+  const card = $('quizCard');
+  card.innerHTML = `<div class="qbadge">🤔 שאלה קטנה</div><div class="qq">${z.q}</div>
+    <div class="qopts">${z.opts.map((o, i) => `<button class="qopt" data-i="${i}"><svg viewBox="0 0 100 80">${QART[o]}</svg><span>${z.labels[i]}</span></button>`).join('')}</div>
+    <div class="qfb"></div>`;
+  $('quiz').classList.add('open');
+  speak(z.q);
+  card.querySelectorAll('.qopt').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, ok = i === z.ok;
+    card.querySelectorAll('.qopt').forEach(x => { x.disabled = true; x.classList.toggle('right', +x.dataset.i === z.ok); });
+    if (!ok) b.classList.add('wrong');
+    (ok ? sfx.success : sfx.shake)();
+    const fb = card.querySelector('.qfb');
+    fb.innerHTML = `<p class="${ok ? 'ok' : ''}">${ok ? z.yes : z.no}</p><button class="big wide" id="qNext">המשך ▶</button>`;
+    speak(ok ? z.yes : z.no);
+    $('qNext').onclick = () => { sfx.tap(); stopSpeech(); $('quiz').classList.remove('open'); then(); };
+  });
+}
 
 // ---------- win ----------
 let winMode = 'stage';
@@ -251,7 +286,9 @@ function showWin(mode) {
       <text x="150" y="150" text-anchor="middle" font-size="30" font-weight="800" fill="#1f2a44">השלמת את הקשת!</text>
       <text x="150" y="190" text-anchor="middle" font-size="18" fill="#1f2a44">כל טיפה שלחה לך צבע אחד.</text>
       <text x="150" y="216" text-anchor="middle" font-size="18" fill="#1f2a44">ביחד הן יצרו קשת שלמה 🌈</text>
+      <line x1="150" y1="540" x2="150" y2="474" stroke="#000" stroke-width="14" opacity=".13" stroke-linecap="round"/>
       <circle cx="150" cy="500" r="13" fill="#2b3b5c"/><path d="M131 545 Q131 516 150 514 Q169 516 169 545Z" fill="#3a4d74"/>
+      <circle cx="150" cy="610" r="46" fill="#ffd93d" opacity=".8" class="sunpulse" style="transform-origin:150px 610px"/>
       ${[[40, 260], [255, 250], [60, 350], [240, 340], [150, 90]].map(([x, y], k) => `<text x="${x}" y="${y}" font-size="22" text-anchor="middle" class="popin" style="animation-delay:${0.8 + k * 0.15}s">✨</text>`).join('')}`;
     speak(P.final);
   } else {
@@ -315,3 +352,4 @@ if (qp.has('stage')) {
 }
 if (qp.has('win')) { G.stage = +qp.get('win') || 0; showWin(qp.get('mode') || 'stage'); }
 if (qp.has('map')) openMap();
+if (qp.has('quiz')) showQuiz(+qp.get('quiz'), () => openMap());

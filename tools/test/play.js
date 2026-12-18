@@ -13,7 +13,7 @@ const G1 = JSON.parse(src.match(/G1 = (.*);/)[1]), G2 = JSON.parse(src.match(/G2
     for (let k = 0; k < lv.mirrors.length; k++) { if (lv.mirrors[k].decoy) continue; const n = (lv.solution[k] - lv.mirrors[k].s + 4) % 4; for (let t = 0; t < n; t++) { await hits[k].dispatchEvent('pointerdown'); await p.waitForTimeout(60); } }
     await p.waitForTimeout(i === L.length - 1 ? 2200 : 1300);
     const next = await p.$eval('#gNext', e => !e.classList.contains('hidden')).catch(() => false);
-    const win = await p.$eval('#win', e => e.classList.contains('active'));
+    const win = await p.$eval('#win', e => e.classList.contains('active')) || await p.$eval('#quiz', e => e.classList.contains('open'));
     console.log(`stage ${st} level ${i}: ${next || win ? 'SOLVED' : 'NOT solved'}${win ? ' (stage win screen)' : ''}`);
   }
   // hint works

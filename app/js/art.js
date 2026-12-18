@@ -51,7 +51,7 @@ export const ART = {
   drop: () => `${sun(40, 50, 24)}
     ${dropShape(185, 120, 150)}
     <path class="draw" d="M62 70 L150 102 L222 138 L160 170" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    ${COLORS.map((c, i) => `<line class="draw" style="animation-delay:${1 + 0.1 * i}s" x1="160" y1="170" x2="${20 + i * 14}" y2="${232 - i * 4}" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`).join('')}`,
+    ${COLORS.map((c, i) => `<line class="draw" style="animation-delay:${0.45 + 0.07 * i}s" x1="160" y1="170" x2="${20 + i * 14}" y2="${232 - i * 4}" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`).join('')}`,
 
   goFlowers: () => `${sun(40, 50, 24)}${dropShape(200, 70, 46)}
     <line x1="62" y1="56" x2="186" y2="70" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
@@ -66,12 +66,21 @@ export const ART = {
     <g transform="translate(150 290)">${sun(0, 0, 40)}</g>
     <text x="150" y="236" font-size="13" text-anchor="middle" dy="0" fill="#1f2a44"></text>`,
 
-  oneColor: () => `<rect x="0" y="0" width="300" height="240" fill="#e7f3ff"/>
-    ${person(40, 220, 0.9)}
-    ${[0, 3, 6].map((ci, k) => {
-      const y = 50 + k * 55;
-      return `${dropShape(235, y, 30, COLORS[ci], '#fff')}<line class="draw" style="animation-delay:${k * 0.4}s" x1="222" y1="${y + 4}" x2="48" y2="186" stroke="${COLORS[ci]}" stroke-width="5" stroke-linecap="round"/>`;
-    }).join('')}`,
+  oneColor: () => {
+    const eye = [58, 176];
+    const drops = [[240, 46, 0], [250, 106, 3], [238, 160, 6]];
+    return `<rect x="0" y="0" width="300" height="240" fill="#e7f3ff"/>
+    ${sun(8, 120, 26)}
+    ${person(48, 222, 0.9)}
+    ${drops.map(([x, y, c], k) => {
+      const fanLines = COLORS.map((col, i) => {
+        const a = Math.atan2(eye[1] - y, eye[0] - x) + (i - c) * 0.07;
+        return `<line x1="${x - 4}" y1="${y + 6}" x2="${x - 4 + Math.cos(a) * 40}" y2="${y + 6 + Math.sin(a) * 40}" stroke="${col}" stroke-width="2.5" opacity=".55"/>`;
+      }).join('');
+      return `${dropShape(x, y, 30, '#f4fbff', '#8fb2dc')}${fanLines}
+        <line class="draw" style="animation-delay:${0.3 + k * 0.4}s" x1="${x - 4}" y1="${y + 6}" x2="${eye[0]}" y2="${eye[1]}" stroke="${COLORS[c]}" stroke-width="5" stroke-linecap="round"/>`;
+    }).join('')}`;
+  },
 
   manyDrops: () => `<rect x="0" y="0" width="300" height="240" fill="#dff0ff"/>
     ${COLORS.map((c, i) => {
