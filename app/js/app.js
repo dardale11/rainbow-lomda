@@ -145,7 +145,13 @@ function renderSlide() {
   $('slNext').innerHTML = last ? `<span>בואו נשחק</span>${icon('play')}` : icon('next');
   closeSheet();
   setTimeout(() => current === 'slides' && speak(sl.t, words), 250);
-  $('slSay').onclick = () => speak(sl.t, words);
+  // the speaker button turns narration on/off (it remembers the choice)
+  $('slSay').innerHTML = icon(S.set.narr ? 'voice' : 'voiceoff');
+  $('slSay').onclick = () => {
+    S.set.narr = !S.set.narr; save(); applySettings();
+    $('slSay').innerHTML = icon(S.set.narr ? 'voice' : 'voiceoff');
+    if (S.set.narr) speak(sl.t, words); else { stopSpeech(); toast('ההקראה כבויה'); }
+  };
 }
 $('slNext').onclick = () => {
   const st = STAGES[SL.stage];
@@ -323,6 +329,7 @@ function openPause() {
   if (game && game.pause) game.pause(true);
   $('pRestart').classList.toggle('hidden', current === 'slides');
   $('pSound').innerHTML = icon(S.set.sfx || S.set.music ? 'sound' : 'mute');
+  $('pVoice').innerHTML = icon(S.set.narr ? 'voice' : 'voiceoff');
   $('pause').classList.add('open');
 }
 document.querySelectorAll('[data-act="pause"]').forEach(b => b.addEventListener('click', () => { sfx.tap(); openPause(); }));
@@ -330,6 +337,12 @@ const closePause = () => { $('pause').classList.remove('open'); if (game && game
 $('pResume').onclick = () => { sfx.tap(); closePause(); };
 $('pMap').onclick = () => { closePause(); openMap(); };
 $('pRestart').onclick = () => { closePause(); startLevel(G.stage, G.level); };
+$('pVoice').onclick = () => {
+  S.set.narr = !S.set.narr; save(); applySettings();
+  if (!S.set.narr) stopSpeech();
+  $('pVoice').innerHTML = icon(S.set.narr ? 'voice' : 'voiceoff');
+  toast(S.set.narr ? 'ההקראה פועלת' : 'ההקראה כבויה');
+};
 $('pSound').onclick = () => {
   const on = !(S.set.sfx || S.set.music);
   S.set.sfx = on; S.set.music = on; save(); applySettings();

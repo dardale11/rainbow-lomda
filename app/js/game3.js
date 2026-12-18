@@ -20,7 +20,7 @@ const RX = 7.5;
 const JUMP_H = 2.7, T_UP = 0.4;
 const V0 = (2 * JUMP_H) / T_UP, G_UP = V0 / T_UP, G_DOWN = G_UP * 1.6;
 const COYOTE = 0.15, BUFFER = 0.2, FLOAT_G = 0.4, FLOAT_MAX = 0.35;
-const ORDER = [6, 5, 4, 3, 2, 1, 0];
+const ALL_ORDER = [6, 5, 4, 3, 2, 1, 0];      // the whole rainbow, built across the three levels
 const HOME_FLOOR = [3, 2, 2, 1, 1, 0, 0];
 
 const SPRITE_DIR = 'img/lep/';
@@ -33,9 +33,9 @@ Object.values(SPRITES).flat().forEach(src => { const i = new Image(); i.src = sr
 
 // One new idea per level (teach → develop → twist). knock: drops knocked out of the net per hit.
 export const G3_LEVELS = [
-  { per: 2, speed: 4.4, maxFloor: 2, hazardsFrom: 3, thorns: true, clouds: false, pits: false, toy: null, gusts: false, knock: 1, every: 2.4 },
-  { per: 3, speed: 5.0, maxFloor: 3, hazardsFrom: 0, thorns: true, clouds: true, pits: true, toy: 'spring', gusts: false, knock: 2, every: 2.1 },
-  { per: 3, speed: 5.6, maxFloor: 3, hazardsFrom: 0, thorns: true, clouds: true, pits: true, toy: 'mover', gusts: true, knock: 2, every: 1.9 },
+  { colors: [6, 5, 4], per: 3, speed: 4.4, maxFloor: 2, hazardsFrom: 1, thorns: true, clouds: false, pits: false, toy: null, gusts: false, knock: 1, every: 2.4 },
+  { colors: [3, 2], per: 4, speed: 5.0, maxFloor: 3, hazardsFrom: 0, thorns: true, clouds: true, pits: true, toy: 'spring', gusts: false, knock: 2, every: 2.1 },
+  { colors: [1, 0], per: 4, speed: 5.6, maxFloor: 3, hazardsFrom: 0, thorns: true, clouds: true, pits: true, toy: 'mover', gusts: true, knock: 2, every: 1.9 },
 ];
 
 // Hand-made chunks (distances run forward = leftward on screen). p: platforms [floor, from, to];
@@ -78,6 +78,8 @@ const el = (p, tag, attrs = {}, html) => {
 /** cb: onSolved({stars, coins}), onTarget(color, first), onHazard(kind) */
 export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   const L = G3_LEVELS[levelIdx];
+  const ORDER = L.colors;                                   // this level's colors
+  const before = new Set(G3_LEVELS.slice(0, levelIdx).flatMap(l => l.colors)); // finished in earlier levels
   host.innerHTML = '';
   const svg = el(host, 'svg', { viewBox: `0 0 ${VW} ${VH}`, class: 'g3 runner', preserveAspectRatio: 'xMidYMax meet' });
 
@@ -158,8 +160,9 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     targetEl.querySelector('.sw').style.background = finished ? 'conic-gradient(#ff4d4d,#ffd93d,#4cd97b,#3fa9f5,#b061f0,#ff4d4d)' : COLORS[t];
     targetEl.querySelector('b').textContent = finished ? 'קשת!' : COLOR_NAMES[t];
     targetEl.querySelector('.pct').textContent = finished ? '100%' : `${Math.round((fill / L.per) * 100)}%`;
-    ORDER.forEach((c, k) => {
-      const done = k < step || finished;
+    ALL_ORDER.forEach(c => {
+      const k = ORDER.indexOf(c);
+      const done = before.has(c) || (k >= 0 && (k < step || finished));
       miniArcs[c].setAttribute('stroke-dasharray', done ? '1 1' : k === step ? `${fill / L.per} 1` : '0 1');
       miniBase[c].classList.toggle('now', k === step && !finished);
     });
@@ -441,7 +444,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     const t = target();
     const toy = L.toy === 'spring' ? '<p class="new">חדש: <b>קפיץ</b> שמקפיץ שתי קומות!</p>' : L.toy === 'mover' ? '<p class="new">חדש: <b>ענן זז</b> שעולה ויורד!</p>' : '';
     ready.innerHTML = `<div class="card"><div class="rtitle">שלב ${levelIdx + 1}</div>
-      <p>הטיפות מחליפות צבע לפי הגובה. תפסו טיפות <b style="color:${COLORS[t]}">${COLOR_NAMES[t]}</b>, ואחר כך את הצבע הבא, עד שהקשת מלאה.</p>
+      <p>הטיפות מחליפות צבע לפי הגובה. בשלב הזה אוספים: ${ORDER.map(c => `<b style="color:${COLORS[c]}">${COLOR_NAMES[c]}</b>`).join(', ')}. מתחילים ב${COLOR_NAMES[t]}.</p>
       ${toy}
       <div class="rkeys"><span class="k">⬆ קפיצה (החזיקו לריחוף)</span><span class="k">⬇ ירידה</span></div>
       <div class="rhaz"><span>⚠ מפילים טיפה מהרשת:</span>${hazIcons()}</div>
@@ -489,7 +492,7 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   function colorDone() {
     step++; fill = 0; combo = 0;
     freezeT = 0.15;
-    setMusicLayers(step);
+    setMusicLayers(before.size + step);
     if (step >= ORDER.length) { renderHUD(); startEnding(); return; }
     sfx.combo();
     cb.onTarget && cb.onTarget(target(), false);
@@ -541,10 +544,15 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     drops.forEach(d => d.g.remove()); drops.length = 0;
     for (const arr of [storms, thorns, pits]) arr.forEach(h => h.g.classList.add('poof'));
     const cx = 4.1, R = 3.4, base = FLOOR[0];
-    const arcs = COLORS.map((c, i) => {
+    const have = c => before.has(c) || ORDER.includes(c);
+    const arcs = [];
+    COLORS.forEach((c, i) => {
       const r = R + 0.3 - i * 0.18;
-      return el(gEnd, 'path', { d: `M${cx + r} ${base} A${r} ${r} 0 0 0 ${cx - r} ${base}`, stroke: c, 'stroke-width': 0.2, fill: 'none', pathLength: 1, 'stroke-dasharray': '0 1', class: 'endarc' });
+      const d = `M${cx + r} ${base} A${r} ${r} 0 0 0 ${cx - r} ${base}`;
+      if (have(c)) arcs.push(el(gEnd, 'path', { d, stroke: c, 'stroke-width': 0.2, fill: 'none', pathLength: 1, 'stroke-dasharray': '0 1', class: 'endarc' }));
+      else el(gEnd, 'path', { d, stroke: '#ffffff', 'stroke-width': 0.14, fill: 'none', opacity: 0.55, 'stroke-dasharray': '0.12 0.12' });
     });
+    const missing = COLORS.filter((c, i) => !have(i)).length;
     const pot = el(gEnd, 'g', { class: 'pot', opacity: 0 });
     el(pot, 'ellipse', { cx: cx - R, cy: base - 0.35, rx: 0.65, ry: 0.5, fill: '#2b2b2b' });
     el(pot, 'rect', { x: cx - R - 0.7, y: base - 0.85, width: 1.4, height: 0.2, rx: 0.1, fill: '#3a3a3a' });
@@ -582,7 +590,8 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
   }
   function showStars() {
     const stars = 1 + (coins >= 3 ? 1 : 0) + (hits <= 2 ? 1 : 0);
-    ready.innerHTML = `<div class="card"><div class="rtitle">הקשת מלאה!</div>
+    const left = 7 - before.size - ORDER.length;
+    ready.innerHTML = `<div class="card"><div class="rtitle">${left ? `עוד ${left} צבעים לקשת שלמה!` : 'הקשת מלאה!'}</div>
       <div class="stars">${[0, 1, 2].map(k => `<span class="${k < stars ? 'on' : ''}" style="animation-delay:${k * 0.25}s">${icon('star')}</span>`).join('')}</div>
       <div class="why"><span class="ok">סיימתם את השלב</span><span class="${coins >= 3 ? 'ok' : ''}">3 מטבעות (${coins}/3)</span><span class="${hits <= 2 ? 'ok' : ''}">עד 2 פגיעות (${hits})</span></div>
       <button class="big wide"><span>הבא</span>${icon('play')}</button></div>`;
@@ -794,11 +803,11 @@ export function mountGame3(host, miniHost, levelIdx, speedMul, cb = {}) {
     }
   }
 
-  setMusicLayers(0);
+  setMusicLayers(before.size);
   alive = true; frame(performance.now()); alive = false; cancelAnimationFrame(raf);
   showReady();
   if (/[?&]test\b/.test(location.search)) window.__g3 = {
-    get coach() { return coach; }, run, drops, storms, thorns, pits, plats, springs, coinsArr, dclouds, L, pressUp, pressDown, go, hurt, release, FLOOR, bandCenter, bandAt, V0, G_UP, speedMul,
+    endNow: () => { step = ORDER.length; setMusicLayers(before.size + ORDER.length); renderHUD(); startEnding(); }, get coach() { return coach; }, run, drops, storms, thorns, pits, plats, springs, coinsArr, dclouds, L, pressUp, pressDown, go, hurt, release, FLOOR, bandCenter, bandAt, V0, G_UP, speedMul,
     get target() { return target(); }, get fill() { return fill; }, get step() { return step; }, get dist() { return dist; }, get coins() { return coins; }, get hits() { return hits; }, get waiting() { return waiting; }, get ending() { return ending; },
   };
 

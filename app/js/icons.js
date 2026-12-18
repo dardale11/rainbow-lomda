@@ -21,6 +21,8 @@ const P = {
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="#b061f0"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
   coin: '<circle cx="12" cy="12" r="8.5" fill="#ffd24a" stroke="#b8860b"/><path d="M12 8.5v7M9.5 12h5" stroke="#b8860b" fill="none"/>',
   hand: '<path d="M10 13V5.5a1.6 1.6 0 0 1 3.2 0V11l4.3.9c1 .2 1.6 1.1 1.5 2.1l-.6 4.3A2.4 2.4 0 0 1 16 20.4h-4.6a2.4 2.4 0 0 1-2-1.1L6.3 14.6a1.4 1.4 0 0 1 2.1-1.8L10 14" fill="#ffe0c2"/>',
+  voice: '<path d="M4 5.5h16v10H11l-4.5 3.5v-3.5H4Z" fill="#fff"/><path d="M8 9.5h8M8 12.5h5" fill="none"/>',
+  voiceoff: '<path d="M4 5.5h16v10H11l-4.5 3.5v-3.5H4Z" fill="#eef1f6"/><path d="M3 3l18 18" fill="none"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8Z" fill="#ffc928"/>',
 };
 export function icon(name, cls = '') {
