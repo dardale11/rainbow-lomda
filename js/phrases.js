@@ -28,8 +28,8 @@ export const P = {
   },
   g3Retry: 'נגמרו הלבבות, אבל הצבעים שאספת נשמרו. ממשיכים!',
   g3Fail: 'אופס, נגמרו הלבבות. ננסה שוב!',
-  final: 'השלמת את הקשת! כל טיפה שלחה לך צבע אחד, וביחד הן יצרו קשת שלמה.',
-  stageDone: i => `כל הכבוד! סיימת את שלב ה${STAGE_NAMES[i]}. חלק חדש נוסף לקשת שלך.`,
+  final: 'השלמתם את הקשת! כל טיפה שלחה אליכם צבע אחד, וביחד הן יצרו קשת שלמה.',
+  stageDone: i => `כל הכבוד! סיימתם את שלב ה${STAGE_NAMES[i]}. חלק חדש נוסף לקשת שלכם.`,
 };
 
 // One short prediction question after each stage's game (no penalty). ok = index of the right answer.
@@ -54,11 +54,8 @@ export const QUIZ = [
   },
 ];
 
+// Only what the app still says (in-game narration was removed): screens, stage completions, the quiz.
 export const ALL_PHRASES = [
+  P.welcome, P.final, ...[0, 1, 2].map(P.stageDone),
   ...QUIZ.flatMap(z => [z.q, z.yes, z.no]),
-  P.welcome, P.g1First, P.g1, P.g2Many, P.g3Fail, P.g3Retry, P.final, ...P.g3, ...Object.values(P.g3Hazard),
-  ...[0, 1, 2, 3, 4, 5, 6].map(P.g3Now),
-  ...[0, 1, 2, 3, 4, 5, 6].map(P.g2One),
-  ...[0, 1, 2, 3].flatMap(i => [P.g1Done(i), P.g2Done(i)]),
-  ...[0, 1, 2].map(P.stageDone),
 ];
